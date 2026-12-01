@@ -1,4 +1,3 @@
-// seeded island generation
 export const TILE_SIZE = 32;
 export const WORLD_TILES = 128;
 export const WORLD_SIZE = TILE_SIZE * WORLD_TILES; // 4096 px

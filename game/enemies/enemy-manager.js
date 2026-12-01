@@ -1,5 +1,4 @@
-// spawn + loot + lights + despawn
-import { state, emit, on, addLog } from '../core/game-state.js';
+import { state, emit, on, addLog, DIFF } from '../core/game-state.js';
 import { BIOME, TILE_SIZE } from '../world/world-generator.js';
 import { phaseFor } from '../world/day-night.js';
 import { Hollowfang } from './hollowfang.js';
@@ -114,6 +113,7 @@ export class EnemyManager {
       if (!biomes.includes(b)) continue;
       if (!this.world.walkable(tx, ty)) continue;
       if (this.building && this.building.isNearFire(x, y)) continue;
+      if (this.building && this.building.isNearTower(x, y)) continue; // watchtower: no spawns within 220 px
       return { x, y };
     }
     return null;
@@ -145,9 +145,10 @@ export class EnemyManager {
         const fangs = alive.filter((e) => e.type === 'hollowfang' || !e.type).length;
         const crawlers = alive.filter((e) => e.type === 'mire-crawler').length;
         const wisps = alive.filter((e) => e.type === 'wisp').length;
-        const fangTarget = Math.round((finalNight ? 8 : nightTarget(state.day)) * spawnMul);
-        const crawlerTarget = Math.min(3, 1 + Math.floor((state.day - 1) / 3));
-        const wispTarget = this.building && this.building.structures.some((s) => s.kind === 'campfire' && s.fuel > 0) ? 2 : 1;
+        const diffMul = (DIFF[state.difficulty] || DIFF.survivor).spawn;
+        const fangTarget = Math.round((finalNight ? 8 : nightTarget(state.day)) * spawnMul * diffMul);
+        const crawlerTarget = Math.max(1, Math.round(Math.min(3, 1 + Math.floor((state.day - 1) / 3)) * diffMul));
+        const wispTarget = Math.round((this.building && this.building.structures.some((s) => s.kind === 'campfire' && s.fuel > 0) ? 2 : 1) * diffMul);
         const boost = corruptBoost > 1 ? 2 : 1;
         if (fangs < fangTarget * boost) {
           const pt = this._spawnPoint([BIOME.FOREST, BIOME.SWAMP]);
@@ -211,11 +212,23 @@ export class EnemyManager {
     }
     emit('enemy:kill', { type, id: e.id });
   }
+  _near6(camera) {
+    const p = this.player, out = [];
+    for (const e of this.enemies) {
+      const s = camera.worldToScreen(e.x, e.y);
+      if (s.x > -120 && s.x < camera.viewWidth + 120 && s.y > -120 && s.y < camera.viewHeight + 120) {
+        e._d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+        out.push(e);
+      }
+    }
+    out.sort((a, b) => a._d - b._d);
+    return out.slice(0, 6);
+  }
   render(ctx, camera, alpha) {
-    for (const e of this.enemies) e.render(ctx, camera, alpha);
+    for (const e of this._near6(camera)) e.render(ctx, camera, alpha);
   }
   renderGlow(ctx, camera, alpha) {
-    for (const e of this.enemies) e.renderGlow(ctx, camera, alpha);
+    for (const e of this._near6(camera)) e.renderGlow(ctx, camera, alpha);
   }
   serialize() {
     return this.enemies

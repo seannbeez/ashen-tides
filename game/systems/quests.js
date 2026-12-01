@@ -10,6 +10,8 @@ export const QUEST_STEPS = Object.freeze([
   { id: 'craft-spear', text: 'Craft a Flint Spear', target: { craft: 'flint-spear', count: 1 } },
   { id: 'kill-fang', text: 'Slay a Hollowfang', target: { kill: 'hollowfang', count: 1 } },
   { id: 'build-wall', text: 'Raise a Wooden Wall (B)', target: { build: 'wooden-wall', count: 1 } },
+  { id: 'build-tower', text: 'Raise a Watchtower (B)', target: { build: 'watchtower', count: 1 } },
+  { id: 'set-trap', text: 'Set a Spike Trap (B)', target: { build: 'spike-trap', count: 1 } },
   { id: 'gather-glow', text: 'Gather Glowmoss', target: { gather: 'glowmoss', count: 2 } },
   { id: 'gather-shard', text: 'Find an Ancient Shard', target: { gather: 'ancient-shard', count: 1 } },
   { id: 'light-beacon', text: 'Light the Ancient Beacon', target: { beacon: 'beacon', count: 1 } },

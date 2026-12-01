@@ -1,6 +1,37 @@
 // swamp ambusher: lurk/ambush/chase
 import { TILE_SIZE } from '../world/world-generator.js';
 export const MIRE_CRAWLER_RADIUS = 15;
+let _body = null;
+function _bodySprite() {
+  if (_body) return _body;
+  const c = document.createElement('canvas');
+  c.width = 56; c.height = 46;
+  const g = c.getContext('2d');
+  const b = g.createLinearGradient(6, 2, 50, 38);
+  b.addColorStop(0, '#5a6b3a'); b.addColorStop(0.55, '#3d4a26'); b.addColorStop(1, '#232d16');
+  g.fillStyle = b; g.strokeStyle = 'rgba(16,22,10,0.6)'; g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(6, 36); g.quadraticCurveTo(2, 12, 20, 6); g.quadraticCurveTo(38, 2, 48, 18);
+  g.quadraticCurveTo(52, 30, 42, 38); g.quadraticCurveTo(28, 42, 6, 36);
+  g.fill(); g.stroke();
+  g.fillStyle = 'rgba(60,44,26,0.7)';
+  g.beginPath();
+  g.ellipse(20, 16, 8, 5, -0.3, 0, Math.PI * 2);
+  g.ellipse(36, 20, 6, 4, 0.4, 0, Math.PI * 2);
+  g.fill();
+  return (_body = c);
+}
+let _eye = null;
+function _eyeSprite() {
+  if (_eye) return _eye;
+  const c = document.createElement('canvas');
+  c.width = 26; c.height = 26;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(13, 13, 1, 13, 13, 13);
+  gr.addColorStop(0, 'rgba(150,230,120,0.5)'); gr.addColorStop(1, 'rgba(150,230,120,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 26, 26);
+  return (_eye = c);
+}
 export function mireCrawlerStats(day) {
   return {
     hp: 90 + day * 10,
@@ -31,6 +62,7 @@ export class MireCrawler {
     this.ty = y;
     this.facing = 1;
     this.walkPhase = Math.random() * Math.PI * 2;
+    this.scale = 1.56; // sprite +25% (Tahap 5B) — readable at 300px
     this.flash = 0;
     this.kx = 0;
     this.ky = 0;
@@ -164,7 +196,9 @@ export class MireCrawler {
         this.facing = dx !== 0 ? Math.sign(dx) : this.facing;
         if (!this._struck && this.stateTime > 0.22) {
           this._struck = true;
-          if (ctx.damageStructure && ctx.damageStructure(this.damage, this.x, this.y)) {
+          const hit = ctx.damageStructure ? ctx.damageStructure(this.damage, this.x, this.y) : null;
+          if (hit) {
+            if (hit.kind === 'spike-trap') this.takeHit(15, hit.x, hit.y); // thorns: the trap wounds the biter
           } else if (distP < 54) {
             ctx.damagePlayer(this.damage, this.x, this.y, 'Mire Crawler');
           }
@@ -207,7 +241,7 @@ export class MireCrawler {
     ctx.save();
     ctx.globalAlpha = fade;
     ctx.translate(s.x, s.y);
-    ctx.scale(1.25, 1.25);
+    ctx.scale(this.scale, this.scale);
     ctx.rotate(dyingTilt * this.facing);
     const bob = Math.sin(this.walkPhase) * 1.2;
     const lunge = this.state === 'ambush' ? 8 : this.state === 'attack' ? Math.sin((this.stateTime / 0.5) * Math.PI) * 7 : 0;
@@ -216,21 +250,7 @@ export class MireCrawler {
     ctx.beginPath();
     ctx.ellipse(0, 14, 24, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    const body = ctx.createLinearGradient(-22, -26, 22, 10);
-    body.addColorStop(0, '#5a6b3a');
-    body.addColorStop(0.55, '#3d4a26');
-    body.addColorStop(1, '#232d16');
-    ctx.fillStyle = body;
-    ctx.strokeStyle = 'rgba(16,22,10,0.6)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-22, 8);
-    ctx.quadraticCurveTo(-26, -16, -8, -22);
-    ctx.quadraticCurveTo(10, -26, 20, -10);
-    ctx.quadraticCurveTo(24, 2, 14, 10);
-    ctx.quadraticCurveTo(0, 14, -22, 8);
-    ctx.fill();
-    ctx.stroke();
+    ctx.drawImage(_bodySprite(), -28, -28);
     ctx.strokeStyle = '#7fb84e';
     ctx.lineWidth = 2.5;
     for (let k = -2; k <= 2; k++) {
@@ -239,11 +259,6 @@ export class MireCrawler {
       ctx.quadraticCurveTo(-8 + k * 10, -32, -4 + k * 11, -36 - Math.abs(k) * -2);
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(60,44,26,0.7)';
-    ctx.beginPath();
-    ctx.ellipse(-8, -12, 8, 5, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(8, -8, 6, 4, 0.4, 0, Math.PI * 2);
-    ctx.fill();
     const hx = fx * 18 + lunge * fx;
     const hy = -14 + bob * 0.4;
     ctx.fillStyle = '#4a5a30';
@@ -303,13 +318,10 @@ export class MireCrawler {
     const hx = s.x + fx * 22;
     const hy = s.y - 14 + Math.sin(this.walkPhase) * 0.5;
     const pulse = 0.7 + 0.3 * Math.sin(this.walkPhase * 2 + this.id);
-    const glow = ctx.createRadialGradient(hx, hy - 2, 1, hx, hy - 2, 13);
-    glow.addColorStop(0, `rgba(150,230,120,${0.5 * pulse * fade})`);
-    glow.addColorStop(1, 'rgba(150,230,120,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(hx, hy - 2, 13, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = pulse * fade;
+    ctx.drawImage(_eyeSprite(), hx - 13, hy - 15);
+    ctx.restore();
     ctx.fillStyle = `rgba(220,255,190,${fade})`;
     ctx.beginPath();
     ctx.arc(hx + fx * 3 - 2.5, hy - 2, 1.8, 0, Math.PI * 2);

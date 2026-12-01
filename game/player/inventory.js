@@ -1,32 +1,9 @@
-// items + hotbar + weight
 import { state, emit, addLog } from '../core/game-state.js';
 export const MAX_WEIGHT = 40;
 export const HOTBAR_SIZE = 8;
 export const INVENTORY_SLOTS = 24;
-export const ITEMS = Object.freeze({
-  driftwood: { id: 'driftwood', name: 'Driftwood', weight: 1.2, stack: 99, icon: 'driftwood', desc: 'Pale storm-tossed wood. Burns well, builds better.' },
-  'reed-fiber': { id: 'reed-fiber', name: 'Reed Fiber', weight: 0.3, stack: 99, icon: 'reed', desc: 'Tough swamp reed. Twine, wicks and bindings.' },
-  flint: { id: 'flint', name: 'Flint', weight: 0.8, stack: 99, icon: 'flint', desc: 'Sharp grey stone. Edge, spark and tool.' },
-  herb: { id: 'herb', name: 'Medicinal Herb', weight: 0.2, stack: 99, icon: 'herb', use: 'heal-small', desc: 'Bitter green leaves. Chew to close a wound (+10 Health).' },
-  seashell: { id: 'seashell', name: 'Seashell', weight: 0.4, stack: 99, icon: 'shell', use: 'food', desc: 'A fat tide clam. Eat it raw (+12 Hunger).' },
-  'stone-axe': { id: 'stone-axe', name: 'Stone Axe', weight: 2.5, stack: 1, icon: 'axe', use: 'tool', desc: 'Flint edge bound to driftwood. Chops Driftwood twice as fast.' },
-  torch: { id: 'torch', name: 'Torch', weight: 0.8, stack: 99, icon: 'torch', use: 'light', desc: 'Reed wick wrapped in wood. Burns while selected in the hotbar.' },
-  bandage: { id: 'bandage', name: 'Bandage', weight: 0.3, stack: 99, icon: 'bandage', use: 'heal', desc: 'Clean reed-fibre wrap (+30 Health).' },
-  campfire: { id: 'campfire', name: 'Campfire', weight: 6, stack: 5, icon: 'campfire', use: 'place', desc: 'A ring of stone and dry wood. Press B to place it — warmth and light.' },
-  'animal-hide': { id: 'animal-hide', name: 'Animal Hide', weight: 1.5, stack: 99, icon: 'hide', desc: 'Tough Hollowfang hide. Reinforces a spear.' },
-  'flint-spear': { id: 'flint-spear', name: 'Flint Spear', weight: 2.2, stack: 1, icon: 'spear', use: 'weapon', durability: 100, desc: 'Driftwood shaft, flint head. Click to thrust (22 damage).' },
-  'reinforced-spear': { id: 'reinforced-spear', name: 'Reinforced Spear', weight: 2.8, stack: 1, icon: 'spear', use: 'weapon', durability: 150, desc: 'Hide-bound flint spear. Click to thrust (34 damage).' },
-  glowmoss: { id: 'glowmoss', name: 'Glowmoss', weight: 0.4, stack: 99, icon: 'glowmoss', desc: 'Pale swamp moss that glows faint blue. The Beacon drinks its light.' },
-  'ancient-shard': { id: 'ancient-shard', name: 'Ancient Shard', weight: 1.0, stack: 99, icon: 'shard', desc: 'A shard of the old Beacon. Cold, humming, starlit.' },
-  'wooden-wall': { id: 'wooden-wall', name: 'Wooden Wall', weight: 8, stack: 5, icon: 'wall', use: 'place', desc: 'A driftwood palisade. Press B to raise it — the Hollowfang must chew through it.' },
-  'lean-to': { id: 'lean-to', name: 'Lean-to Shelter', weight: 10, stack: 3, icon: 'lean-to', use: 'place', desc: 'Reed-and-wood shelter. Press B to raise it — warmth and rest inside.' },
-  'raw-fish': { id: 'raw-fish', name: 'Raw Fish', weight: 0.6, stack: 99, icon: 'fish', use: 'food-raw', desc: 'Fresh from the tide line. Edible raw (+6 Hunger, -4 Health) — cook it at a campfire.' },
-  'cooked-fish': { id: 'cooked-fish', name: 'Cooked Fish', weight: 0.6, stack: 99, icon: 'fish', use: 'food-cooked', desc: 'Roasted over the campfire. A real meal (+30 Hunger).' },
-  'fishing-trap': { id: 'fishing-trap', name: 'Fishing Trap', weight: 4, stack: 3, icon: 'trap', use: 'place', desc: 'Woven reed trap. Press B at the shore — it catches a fish on its own.' },
-  'iron-scrap': { id: 'iron-scrap', name: 'Iron Scrap', weight: 1.4, stack: 99, icon: 'scrap', desc: 'Rusted ship iron from the tide pools. The old world, salvaged.' },
-  'salt-crystal': { id: 'salt-crystal', name: 'Salt Crystal', weight: 0.5, stack: 99, icon: 'salt', desc: 'White crystals left by the low tide. Preserves, seasons, trades.' },
-  'crystal-core': { id: 'crystal-core', name: 'Crystal Core', weight: 1.2, stack: 99, icon: 'core', desc: 'A starlit core from a fallen meteor. Hums with old light.' },
-});
+import { ITEMS } from '../data/tables.min.js';
+export { ITEMS };
 export class Inventory {
   constructor() {
     this.slots = new Array(INVENTORY_SLOTS).fill(null); // {id, qty} | null
@@ -44,6 +21,7 @@ export class Inventory {
     for (const s of this.slots) if (s) w += ITEMS[s.id].weight * s.qty;
     return w;
   }
+  maxWeight() { return MAX_WEIGHT + (state.metaLevel ? state.metaLevel('pack') * 8 : 0) + state.crateBonus * 10; }
   count(id) {
     let n = 0;
     for (const s of this.slots) if (s && s.id === id) n += s.qty;
@@ -53,7 +31,7 @@ export class Inventory {
   addItem(id, qty = 1) {
     const def = ITEMS[id];
     if (!def || qty <= 0) return 0;
-    const room = Math.floor((MAX_WEIGHT - this.weight()) / def.weight);
+    const room = Math.floor((this.maxWeight() - this.weight()) / def.weight);
     let toAdd = Math.min(qty, room);
     if (toAdd <= 0) {
       addLog('Pack too heavy — cannot carry ' + def.name + '.');

@@ -1,38 +1,60 @@
-// bootstrap + wiring + light pass + debug
+import { Terrain } from './world/terrain.js';
+import { Weather } from './world/weather.js';
+import { TideSystem } from './world/tide-system.js';
+import { DayNight } from './world/day-night.js';
+import { Vegetation } from './world/vegetation.js';
+import { Gathering } from './systems/gathering.js';
+import { Crafting } from './systems/crafting.js';
+import { Building } from './systems/building.js';
+import { Fishing } from './systems/fishing.js';
+import { Player } from './player/player.js';
+import { Inventory, ITEMS } from './player/inventory.js';
+import { SurvivalStats } from './player/survival-stats.js';
+import { Combat } from './player/combat.js';
+import { EnemyManager } from './enemies/enemy-manager.js';
+import { Quests } from './systems/quests.js';
+import { Events } from './systems/events.js';
+import { Progression } from './systems/progression.js';
+import { Corruption } from './world/corruption.js';
+import { Hud } from './ui/hud.js';
+import { Journal } from './ui/journal.js';
+import { MapOverlay } from './ui/map.js';
+import { Callouts } from './ui/callouts.js';
+import { Banner } from './ui/banner.js';
+import { CraftingMenu } from './ui/crafting-menu.js';
+import { InventoryMenu } from './ui/inventory-menu.js';
 import { Engine } from './core/engine.js';
 import { state, setScene, addLog, on, emit, SCENES } from './core/game-state.js';
 import { InputManager } from './core/input-manager.js';
 import { Camera } from './core/camera.js';
 import { saveGame, loadGame, hasSave, initAutosave, registerSaveProvider, clearSave } from './core/save-system.js';
 import { generateWorld, WORLD_SIZE } from './world/world-generator.js';
-import { Terrain } from './world/terrain.js';
-import { DayNight } from './world/day-night.js';
-import { Player } from './player/player.js';
-import { Inventory, ITEMS } from './player/inventory.js';
-import { SurvivalStats } from './player/survival-stats.js';
-import { Vegetation } from './world/vegetation.js';
-import { Gathering } from './systems/gathering.js';
-import { Crafting } from './systems/crafting.js';
-import { Building } from './systems/building.js';
-import { Quests } from './systems/quests.js';
-import { Combat } from './player/combat.js';
-import { EnemyManager } from './enemies/enemy-manager.js';
-import { Hud } from './ui/hud.js';
-import { CraftingMenu } from './ui/crafting-menu.js';
-import { InventoryMenu } from './ui/inventory-menu.js';
-import { Weather } from './world/weather.js';
-import { TideSystem } from './world/tide-system.js';
-import { Fishing } from './systems/fishing.js';
-import { Events } from './systems/events.js';
-import { Progression } from './systems/progression.js';
-import { Corruption } from './world/corruption.js';
-import { Banner } from './ui/banner.js';
-import { Journal } from './ui/journal.js';
-import { MapOverlay } from './ui/map.js';
-import { Callouts } from './ui/callouts.js';
+import { loadSettings, applySettings, dailySeed } from './systems/settings.js';
+import { loadMeta, awardRun, totalStars } from './systems/meta.js';
+import { AudioEngine } from './systems/audio.js';
+import { SettingsScreen } from './ui/settings-screen.js';
+import { ModeSelect, loadMode } from './ui/mode-select.js';
+import { UpgradesScreen } from './ui/upgrades-screen.js';
+import { BuildMenu } from './ui/build-menu.js';
+import { applyShot } from './ui/shot-presets.js';
+import { drawDecor, drawWreck } from './world/decor-render.js';
+import { renderStructure, renderFootpaths, renderGhost, renderGlow } from './systems/building-render.js';
+import { radialGlow, verticalBand, vignette, beamSprite } from './core/sprite-cache.js';
+const BEACON_LIT_SPRITE = radialGlow('beacon-lit', 340, [[0, 'rgba(255,200,110,0.85)'], [1, 'rgba(255,200,110,0)']]);
+const BEACON_NIGHT_SPRITE = radialGlow('beacon-night', 170, [[0, 'rgba(120,180,255,0.20)'], [1, 'rgba(255,200,110,0)']]);
+const BEAM_SPRITE = beamSprite('beacon-beam');
+const TORCH_HALO_SPRITE = radialGlow('torch-halo', 170, [[0, 'rgba(255,196,110,0.34)'], [1, 'rgba(255,196,110,0)']]);
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot'); // start | play | end | null
-const seed = Number(params.get('seed')) || 20261130;
+const settings = loadSettings();
+const meta = loadMeta();
+state.settings = settings;
+state.meta = meta;
+state.metaLevel = (id) => (state.meta && state.meta.upgrades[id]) || 0;
+state.mode = params.get('mode') || loadMode() || 'campaign';
+const seed = Number(params.get('seed')) || (state.mode === 'daily' ? dailySeed() : 0) || settings.seed || 20261130;
+const audio = new AudioEngine(() => settings);
+applySettings(settings, audio);
 const canvas = document.getElementById('game');
 const engine = new Engine(canvas);
 const input = new InputManager(canvas);
@@ -44,9 +66,11 @@ const inventory = new Inventory();
 const player = new Player(world, inventory);
 const camera = new Camera(window.innerWidth, window.innerHeight, WORLD_SIZE, WORLD_SIZE);
 const vegetation = new Vegetation(world);
+vegetation.setDecorRenderer(drawDecor, drawWreck);
 const tide = new TideSystem(world, vegetation);
 const crafting = new Crafting(inventory);
 const building = new Building({ world, player, input, inventory, hud: null, camera });
+building.setRenderer({ structure: renderStructure, footpaths: renderFootpaths, ghost: renderGhost, glow: renderGlow });
 player.building = building; // shelter rest bonus reads it
 const survival = new SurvivalStats(player, building, weather, () => enemyManager.chillNear(player.x, player.y));
 const gathering = new Gathering({ player, input, inventory, vegetation, hud: null, building, camera });
@@ -66,13 +90,22 @@ fishing.corruption = corruption;
 const events = new Events({ world, vegetation, weather, hud });
 const progression = new Progression();
 const banner = new Banner();
-const journal = new Journal({ quests, progression, events, weather, tide, corruption });
+const journal = new Journal({ quests, progression, events, weather, tide, corruption, survival });
 const mapOverlay = new MapOverlay({ world, player, building });
 const callouts = new Callouts();
 hud.setCombat(combat);
 hud.setEnemyList(() => enemyManager.list());
+hud.setSystems({ weather, building, engine, map: mapOverlay, survival });
 const craftingMenu = new CraftingMenu(crafting, inventory);
 const inventoryMenu = new InventoryMenu(inventory);
+inventoryMenu.setCombat(combat);
+const settingsScreen = new SettingsScreen({ settings, audio });
+const upgradesScreen = new UpgradesScreen({ meta, audio });
+const modeSelect = new ModeSelect({ meta, settingsScreen, upgradesScreen });
+modeSelect.build();
+const buildMenu = new BuildMenu({ building, inventory, crafting, input });
+window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+window.addEventListener('keydown', () => audio.unlock(), { once: true });
 state.seed = seed;
 terrain.build();
 initAutosave();
@@ -100,13 +133,16 @@ function showOnly(el) {
   for (const m of [menuMain, menuPause, menuEnd]) m.classList.add('hidden');
   if (el) el.classList.remove('hidden');
 }
-function panelsOpen() { return craftingMenu.open || inventoryMenu.open || journal.open || mapOverlay.open; }
+function panelsOpen() { return craftingMenu.open || inventoryMenu.open || journal.open || mapOverlay.open || buildMenu.open || settingsScreen.open || upgradesScreen.open; }
 function syncUiOpen() { state.uiOpen = panelsOpen(); }
 function closePanels() {
   craftingMenu.closePanel();
   inventoryMenu.closePanel();
   journal.close();
   mapOverlay.close();
+  buildMenu.closePanel();
+  settingsScreen.close();
+  upgradesScreen.close();
   syncUiOpen();
 }
 function resetRun() {
@@ -191,7 +227,7 @@ on('scene:change', ({ to }) => {
   if (to === SCENES.MENU) showOnly(menuMain);
 });
 let endKind = null;
-const DEATH_PENALTY_IDS = ['driftwood', 'reed-fiber', 'flint', 'herb', 'seashell', 'glowmoss', 'ancient-shard', 'animal-hide', 'bandage', 'torch', 'raw-fish', 'cooked-fish', 'iron-scrap', 'salt-crystal', 'crystal-core'];
+const DEATH_PENALTY_IDS = ['driftwood', 'reed-fiber', 'flint', 'herb', 'seashell', 'glowmoss', 'ancient-shard', 'animal-hide', 'bandage', 'torch', 'raw-fish', 'cooked-fish', 'iron-scrap', 'salt-crystal', 'crystal-core', 'clay', 'bone'];
 function applyDeathPenalty() {
   const lost = [];
   for (const id of DEATH_PENALTY_IDS) {
@@ -223,38 +259,44 @@ on('death', () => {
   endKind = 'lose';
   setScene(SCENES.GAMEOVER);
   engine.setPaused(true);
-  document.getElementById('end-title').textContent = 'THE TIDE TOOK YOU';
-  document.getElementById('end-text').textContent = 'Veyra keeps its dead. Day ' + day +
-    (lost.length ? ' — the tide took ' + lost.join(', ') + '.' : '.') +
-    ' Dawn comes again; your Haven still stands.';
-  const dr = progression.getDeathReport();
-  document.getElementById('end-cause').textContent = 'Cause of death: ' + dr.cause +
-    '  ·  Tip: ' + dr.tip;
-  document.getElementById('end-stats').textContent = 'Day ' + dr.day + '  ·  ' + dr.kills + ' kills  ·  ' +
-    dr.gathered + ' gathered  ·  ' + dr.crafted + ' crafted  ·  ' + dr.built + ' built';
+  const earned = awardRun(meta, { mode: state.mode, day, kills: progression.run.kills, stars: totalStars(progression.stars), built: progression.run.built });
+  const dl = progression.deathLines(day, lost);
+  document.getElementById('end-title').textContent = state.mode === 'endless'
+    ? 'THE TIDE TOOK YOU — DAY ' + day : 'THE TIDE TOOK YOU';
+  document.getElementById('end-text').textContent = dl.text;
+  document.getElementById('end-cause').textContent = dl.cause;
+  document.getElementById('end-stats').innerHTML = progression.endCardHtml(earned);
   document.getElementById('btn-again').textContent = 'Try Again — Dawn of Day ' + day;
   showOnly(menuEnd);
 });
 on('day:change', ({ day }) => {
   if (state.scene !== SCENES.PLAY) return;
-  if (day >= 8 && state.flags.beaconLit) {
+  if (state.mode === 'endless') {
+    addLog('Endless Tide — Day ' + day + ' survived. The water climbs higher.');
+    return;
+  }
+  if (day >= state.rescueDay + 1 && state.flags.beaconLit) {
     endKind = 'win';
     setScene(SCENES.WIN);
     engine.setPaused(true);
+    const earned = awardRun(meta, { mode: state.mode, day: state.rescueDay, kills: progression.run.kills, stars: totalStars(progression.stars), built: progression.run.built });
+    const wl = progression.winLines();
     document.getElementById('end-title').textContent = 'RESCUE AT DAWN';
-    document.getElementById('end-text').textContent = 'Day 8 — the Beacon\'s light brought the rescue ship through the drowned isles. The Haven held. You survived Veyra.';
+    document.getElementById('end-text').textContent = wl.text;
     document.getElementById('end-cause').textContent = '';
-    document.getElementById('end-stats').textContent = '';
+    document.getElementById('end-stats').innerHTML = progression.endCardHtml(earned);
     document.getElementById('btn-again').textContent = 'Play Again';
     banner.show('RESCUE AT DAWN', 'The Haven held — you survived Veyra');
-    showOnly(menuEnd);
-  } else if (day >= 8 && !state.flags.beaconLit) {
-    addLog('Day 8 — the rescue window passed with the Beacon dark. Light it, and the next dawn brings the ship.');
+    // End menu only AFTER the 3 s banner fades — showing both at once
+    // renders the same title twice, overlapping (layered-text bug).
+    setTimeout(() => { showOnly(menuEnd); }, 3200);
+  } else if (day >= state.rescueDay + 1 && !state.flags.beaconLit) {
+    addLog('Day ' + (state.rescueDay + 1) + ' — the rescue window passed with the Beacon dark. Light it, and the next dawn brings the ship.');
   }
 });
 function tryLightBeacon() {
   if (state.flags.beaconLit) {
-    addLog('The beacon burns. Hold the Haven until dawn of Day 8.');
+    addLog('The beacon burns. Hold the Haven until dawn.');
     return;
   }
   const need = [];
@@ -271,7 +313,7 @@ function tryLightBeacon() {
   state.flags.beaconLit = true;
   state.flags.rescueSignalled = true;
   addLog('The Ancient Beacon IGNITES — its light climbs into the night sky.');
-  banner.show('BEACON LIT', 'Hold the Haven — rescue comes at dawn of Day 8');
+  banner.show('BEACON LIT', 'Hold the Haven — rescue comes at dawn');
   emit('beacon:lit', {});
 }
 let lastNightReport = null;
@@ -279,13 +321,7 @@ on('night:report', (report) => {
   if (state.scene !== SCENES.PLAY || state.frozen) return;
   lastNightReport = report;
   const body = document.getElementById('night-report-body');
-  body.innerHTML =
-    '<div class="nr-row"><span>Night survived</span><b>' + report.night + ' / 7</b></div>' +
-    '<div class="nr-row"><span>Night stars</span><b>' + '★'.repeat(report.stars || 0) + '☆'.repeat(3 - (report.stars || 0)) + '  (' + (report.stars || 0) + '/3)</b></div>' +
-    '<div class="nr-row"><span>Creatures slain</span><b>' + report.kills + '</b></div>' +
-    '<div class="nr-row"><span>Damage taken</span><b>' + report.damage + '</b></div>' +
-    '<div class="nr-row"><span>Items gathered</span><b>' + report.gathered + '</b></div>' +
-    '<div class="nr-row"><span>Day ahead</span><b>Day ' + (report.night + 1) + (report.night + 1 >= 8 ? ' — rescue dawn' : '') + '</b></div>';
+  body.innerHTML = progression.nightReportHtml(report);
   document.getElementById('night-report').classList.remove('hidden');
   state.uiOpen = true;
   engine.setPaused(true);
@@ -317,6 +353,7 @@ const worldView = {
   render(ctx, alpha) {
     ctx.fillStyle = '#0a1a2e';
     ctx.fillRect(0, 0, engine.width, engine.height);
+    camera.zoomIn(ctx);
     terrain.render(ctx, camera);
     tide.render(ctx, camera);
     vegetation.render(ctx, camera);
@@ -325,44 +362,28 @@ const worldView = {
     const lit = state.flags.beaconLit;
     const night = dayNight.isNight;
     if (lit || night) {
-      const glowR = lit ? 260 : 150;
-      const glow = ctx.createRadialGradient(bs.x, bs.y - 60, 8, bs.x, bs.y - 60, glowR);
-      glow.addColorStop(0, lit ? 'rgba(255,200,110,0.75)' : 'rgba(120,180,255,0.20)');
-      glow.addColorStop(1, 'rgba(255,200,110,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(bs.x, bs.y - 60, glowR, 0, Math.PI * 2);
-      ctx.fill();
-      if (lit) {
-        const beam = ctx.createLinearGradient(bs.x, bs.y - 60, bs.x, 0);
-        beam.addColorStop(0, 'rgba(255,210,130,0.55)');
-        beam.addColorStop(1, 'rgba(255,210,130,0)');
-        ctx.fillStyle = beam;
-        ctx.beginPath();
-        ctx.moveTo(bs.x - 10, bs.y - 60);
-        ctx.lineTo(bs.x + 10, bs.y - 60);
-        ctx.lineTo(bs.x + 26, 0);
-        ctx.lineTo(bs.x - 26, 0);
-        ctx.closePath();
-        ctx.fill();
-      }
+      const glowR = lit ? 340 : 170;
+      ctx.drawImage(lit ? BEACON_LIT_SPRITE : BEACON_NIGHT_SPRITE, bs.x - glowR, bs.y - 60 - glowR);
+      if (lit && bs.y > 60) ctx.drawImage(BEAM_SPRITE, bs.x - 26, 0, 52, bs.y - 60);
     }
     player.render(ctx, camera, alpha);
     enemyManager.render(ctx, camera, alpha);
+    camera.zoomOut(ctx);
     dayNight.render(ctx, engine.width, engine.height);
+    if (dayNight.phase.id === 'dawn' || dayNight.phase.id === 'dusk') {
+      ctx.drawImage(verticalBand('day-band', engine.width, engine.height, [[0, 'rgba(255,150,80,0)'], [1, 'rgba(255,120,50,0.22)']]), 0, 0);
+    }
+    if (dayNight.isNight) ctx.drawImage(vignette('vig', engine.width, engine.height), 0, 0);
+    camera.zoomIn(ctx);
     enemyManager.renderGlow(ctx, camera, alpha);
+    building.renderGlow(ctx);
     combat.render(ctx, camera);
     fishing.render(ctx, camera);
+    camera.zoomOut(ctx);
     weather.render(ctx, camera, engine.width, engine.height);
     if (inventory.selectedItemId() === 'torch') {
       const tp = camera.worldToScreen(player.x, player.y);
-      const halo = ctx.createRadialGradient(tp.x, tp.y - 6, 4, tp.x, tp.y - 6, 170);
-      halo.addColorStop(0, 'rgba(255,196,110,0.34)');
-      halo.addColorStop(1, 'rgba(255,196,110,0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(tp.x, tp.y - 6, 170, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(TORCH_HALO_SPRITE, tp.x - 170, tp.y - 6 - 170);
     }
   },
 };
@@ -408,17 +429,17 @@ const gameplay = {
     if (input.wasPressed('drop')) inventory.dropSelected();
     player.update(dt, input);
     const cd = Math.hypot(player.x - corruption.heart.x, player.y - corruption.heart.y);
-    if (gathering.nearestNode || building.placing || building.refuelTarget || building.repairTarget || fishing.promptActive || cd < 100) {
+    const dx = player.x - world.beacon.x;
+    const dy = player.y - world.beacon.y;
+    const nearBeacon = dx * dx + dy * dy < 90 * 90;
+    if (nearBeacon) {
+      // Beacon first: refuel/repair prompts never cover it, and E lights it
+      // even with Driftwood in the pack (building.update skips E near the Beacon).
+      hud.setPrompt(state.flags.beaconLit ? 'The Ancient Beacon burns — rescue comes at dawn of Day ' + (state.rescueDay + 1) : 'Press E — Light the Ancient Beacon (2 Glowmoss + 1 Ancient Shard)');
+      if (input.wasPressed('interact')) tryLightBeacon();
+    } else if (gathering.nearestNode || building.placing || building.refuelTarget || building.repairTarget || fishing.promptActive || cd < 100) {
     } else {
-      const dx = player.x - world.beacon.x;
-      const dy = player.y - world.beacon.y;
-      const nearBeacon = dx * dx + dy * dy < 90 * 90;
-      if (nearBeacon) {
-        hud.setPrompt(state.flags.beaconLit ? 'The Ancient Beacon burns — rescue comes at dawn of Day 8' : 'Press E — Light the Ancient Beacon (2 Glowmoss + 1 Ancient Shard)');
-        if (input.wasPressed('interact') && !building.repairTarget && !building.refuelTarget) tryLightBeacon();
-      } else {
-        hud.setPrompt('');
-      }
+      hud.setPrompt('');
     }
   },
 };
@@ -426,6 +447,12 @@ const pauseKeys = {
   updateWhenPaused: true,
   update() {
     if (state.scene === SCENES.PAUSE && input.wasPressed('pause')) {
+      if (settingsScreen.open || upgradesScreen.open) {
+        settingsScreen.close();
+        upgradesScreen.close();
+        input.endFrame();
+        return;
+      }
       setScene(SCENES.PLAY);
       engine.setPaused(false);
       showOnly(null);
@@ -434,81 +461,8 @@ const pauseKeys = {
   },
 };
 const inputFlush = { update() { input.endFrame(); } };
-let shotApplied = false;
-function applyShot() {
-  const first = !shotApplied;
-  shotApplied = true;
-  if (shot === 'start') {
-    state.frozen = true;
-    state.clockMinutes = 6 * 60 + 30; // dawn
-    state.day = 1;
-    camera.snapTo(world.beacon.x, world.beacon.y);
-    dayNight.syncPhase();
-    setScene(SCENES.MENU);
-    showOnly(menuMain);
-  } else if (shot === 'play') {
-    state.frozen = true;
-    state.clockMinutes = 12 * 60; // mid-day
-    state.day = 2;
-    if (first) {
-      hud._suppressNotify = true;
-      inventory.addItem('driftwood', 3);
-      inventory.addItem('flint', 2);
-      inventory.addItem('reed-fiber', 1);
-      inventory.addItem('herb', 2);
-      emit('gather', { type: 'driftwood', qty: 3 });
-      emit('gather', { type: 'flint', qty: 1 });
-      crafting.craft('stone-axe');
-      crafting.craft('torch');
-      inventory.selectHotbar(inventory.hotbar.indexOf('stone-axe'));
-      hud._suppressNotify = false;
-      addLog('Day 2 — The sun stands high over Veyra.');
-      addLog('Gather wood and stone. The Haven site waits near the Beacon.');
-    }
-    player.resetToSpawn();
-    camera.snapTo(player.x, player.y);
-    dayNight.syncPhase();
-    setScene(SCENES.PLAY);
-    showOnly(null);
-  } else if (shot === 'end') {
-    state.frozen = true;
-    state.clockMinutes = 21 * 60 + 30; // night
-    state.day = 6;
-    state.flags.beaconLit = true;
-    if (first) {
-      hud._suppressNotify = true; // see the play preset: no toasts in a render
-      inventory.addItem('stone-axe', 1);
-      inventory.addItem('torch', 2);
-      inventory.addItem('bandage', 1);
-      hud._suppressNotify = false;
-      building.placeCampfire(world.beacon.x - 70, world.beacon.y + 40, 80);
-      building.placeWall(world.beacon.x + 110, world.beacon.y + 70);
-      building.placeLeanTo(world.beacon.x - 160, world.beacon.y + 30);
-      enemyManager.spawnAt(world.beacon.x + 170, world.beacon.y + 60, { state: 'retreat' });
-      quests.restore({ step: 13, counts: {}, done: false });
-      state.stats.health = 88;
-      state.stats.hunger = 62;
-      state.stats.temperature = 78;
-      state.stats.stamina = 100;
-      addLog('Day 6 — Night falls. The Beacon burns against the dark.');
-      addLog('One more dawn. Hold the Haven until rescue.');
-    }
-    player.x = world.beacon.x - 70;
-    player.y = world.beacon.y + 90;
-    player.prevX = player.x;
-    player.prevY = player.y;
-    camera.snapTo(world.beacon.x, world.beacon.y);
-    dayNight.syncPhase();
-    setScene(SCENES.PLAY);
-    showOnly(null);
-  } else {
-    camera.snapTo(world.beacon.x, world.beacon.y);
-    dayNight.syncPhase();
-    setScene(SCENES.MENU);
-    showOnly(menuMain);
-  }
-  btnContinue.disabled = shot ? true : !hasSave();
-}
+const shotCtx = { shot, world, player, camera, dayNight, inventory, crafting, building, tide,
+  enemyManager, quests, hud, showOnly, menuMain, btnContinue, hasSave };
 input.init();
 engine.onResize = (w, h) => camera.resize(w, h);
 const dayNightModule = {
@@ -532,13 +486,13 @@ const mapModule = { update: (dt) => mapOverlay.update(dt) };
 engine.register(dayNightModule).register(vegetationModule).register(worldView)
   .register(building).register(gathering).register(enemyModule).register(combatModule).register(survival).register(quests)
   .register(weatherModule).register(tideModule).register(fishingModule).register(corruptionModule).register(mapModule)
-  .register(gameplay).register(hud).register(pauseKeys).register(inputFlush);
+  .register(gameplay).register(hud).register(buildMenu).register(pauseKeys).register(inputFlush);
 craftingMenu.init();
 inventoryMenu.init();
 engine.init(state);
-applyShot();
+applyShot(shotCtx);
 engine.start();
-applyShot(); // re-assert the preset after start (defense in depth)
+applyShot(shotCtx); // re-assert the preset after start (defense in depth)
 window.__ashenDebug = {
   state,
   player,

@@ -1,4 +1,3 @@
-// fishing + trap + cooking
 import { state, emit, addLog } from '../core/game-state.js';
 import { BIOME, TILE_SIZE } from '../world/world-generator.js';
 import { ITEMS } from '../player/inventory.js';

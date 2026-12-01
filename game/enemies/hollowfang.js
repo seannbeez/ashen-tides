@@ -1,6 +1,25 @@
-// hunter: patrol/chase/attack/retreat
 import { TILE_SIZE } from '../world/world-generator.js';
 export const HOLLOWFANG_RADIUS = 13;
+let _body = null;
+function _bodySprite() {
+  if (_body) return _body;
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 42;
+  const g = c.getContext('2d');
+  const b = g.createLinearGradient(6, 4, 42, 34);
+  b.addColorStop(0, '#cfc9dd'); b.addColorStop(0.55, '#9b94b5'); b.addColorStop(1, '#6e6a85');
+  g.fillStyle = b; g.strokeStyle = 'rgba(30,26,48,0.55)'; g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(6, 32); g.quadraticCurveTo(4, 12, 18, 8); g.quadraticCurveTo(32, 4, 40, 18);
+  g.quadraticCurveTo(44, 28, 36, 34); g.quadraticCurveTo(24, 38, 6, 32);
+  g.fill(); g.stroke();
+  g.fillStyle = 'rgba(58,52,84,0.75)';
+  g.beginPath();
+  g.ellipse(16, 12, 7, 4, -0.4, 0, Math.PI * 2);
+  g.ellipse(30, 14, 5, 3.5, 0.3, 0, Math.PI * 2);
+  g.fill();
+  return (_body = c);
+}
 export function hollowfangStats(day) {
   return {
     hp: 50 + day * 8,
@@ -30,6 +49,7 @@ export class Hollowfang {
     this.ty = y;
     this.facing = 1;
     this.walkPhase = Math.random() * Math.PI * 2;
+    this.scale = 1.56; // sprite +25% (Tahap 5B) — readable at 300px
     this.flash = 0; // hit flash timer
     this.kx = 0; // knockback impulse
     this.ky = 0;
@@ -183,7 +203,9 @@ export class Hollowfang {
         this.facing = dx !== 0 ? Math.sign(dx) : this.facing;
         if (!this._struck && this.stateTime > 0.15) {
           this._struck = true;
-          if (ctx.damageStructure && ctx.damageStructure(this.damage, this.x, this.y)) {
+          const hit = ctx.damageStructure ? ctx.damageStructure(this.damage, this.x, this.y) : null;
+          if (hit) {
+            if (hit.kind === 'spike-trap') this.takeHit(15, hit.x, hit.y); // thorns: the trap wounds the biter
           } else if (distP < 48) {
             ctx.damagePlayer(this.damage, this.x, this.y, 'Hollowfang');
           }
@@ -236,7 +258,7 @@ export class Hollowfang {
     ctx.save();
     ctx.globalAlpha = fade;
     ctx.translate(s.x, s.y);
-    ctx.scale(1.25, 1.25);
+    ctx.scale(this.scale, this.scale);
     ctx.rotate(dyingTilt * this.facing);
     const bob = Math.sin(this.walkPhase) * 1.5;
     const lunge = this.state === 'attack' ? Math.sin((this.stateTime / 0.34) * Math.PI) * 6 : 0;
@@ -262,26 +284,7 @@ export class Hollowfang {
       ctx.lineTo(-8 + k * 16 + swing, 12);
       ctx.stroke();
     }
-    const body = ctx.createLinearGradient(-18, -22, 18, 8);
-    body.addColorStop(0, '#cfc9dd');
-    body.addColorStop(0.55, '#9b94b5');
-    body.addColorStop(1, '#6e6a85');
-    ctx.fillStyle = body;
-    ctx.strokeStyle = 'rgba(30,26,48,0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-18, 6);
-    ctx.quadraticCurveTo(-20, -14, -6, -18);
-    ctx.quadraticCurveTo(8, -22, 16, -8);
-    ctx.quadraticCurveTo(20, 2, 12, 8);
-    ctx.quadraticCurveTo(0, 12, -18, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(58,52,84,0.75)';
-    ctx.beginPath();
-    ctx.ellipse(-8, -14, 7, 4, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(6, -12, 5, 3.5, 0.3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.drawImage(_bodySprite(), -24, -26);
     const hx = fx * 16 + lunge * fx;
     const hy = -14 + bob * 0.4;
     ctx.fillStyle = '#b5aec9';

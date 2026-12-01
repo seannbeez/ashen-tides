@@ -18,6 +18,7 @@ export class Wisp {
     this.tx = x;
     this.ty = y;
     this.walkPhase = Math.random() * Math.PI * 2;
+    this.scale = 1.63; // sprite +25% (Tahap 5B) — readable at 300px
     this.flash = 0;
     this.kx = 0;
     this.ky = 0;
@@ -161,7 +162,7 @@ export class Wisp {
     if (this.state === 'dying') fade = Math.max(0, 1 - this.stateTime / 0.4);
     const flicker = 0.75 + 0.25 * Math.sin(this.walkPhase * 3 + this.id);
     ctx.save();
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1.3, 1.3); ctx.translate(-s.x, -s.y);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(this.scale, this.scale); ctx.translate(-s.x, -s.y);
     ctx.globalAlpha = fade * flicker;
     ctx.strokeStyle = 'rgba(94,200,232,0.5)';
     ctx.lineWidth = 3;

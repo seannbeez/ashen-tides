@@ -1,9 +1,8 @@
-// hold-E gathering channels
 import { state, emit, addLog } from '../core/game-state.js';
 import { NODE_TYPES } from '../world/vegetation.js';
 import { ITEMS } from '../player/inventory.js';
 export const INTERACT_RADIUS = 78;
-const STAMINA_COST = { driftwood: 10, 'reed-fiber': 6, flint: 6, herb: 6, seashell: 6, 'iron-scrap': 6, 'salt-crystal': 6, 'crystal-core': 8 };
+import { STAMINA_COST } from '../data/tables.min.js';
 export class Gathering {
   constructor({ player, input, inventory, vegetation, hud, building, camera }) {
     this.player = player;

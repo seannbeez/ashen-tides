@@ -1,1 +1,22 @@
-[{"name":"1-start.jpg","query":"?shot=start&seed=20261130"},{"name":"2-play.jpg","query":"?shot=play&seed=20261130"},{"name":"3-end.jpg","query":"?shot=end&seed=20261130"}]
+[
+ {
+  "name": "1-daybase.png",
+  "query": "?shot=base&seed=20261130",
+  "staging": "Tahap 8 preset 'base': Day 5 dusk 17:44, camera ZOOM-IN 1.25 (was 0.85) centered on the densest point — player large in frame + campfire + full palisade + giant tree (tapered trunk, no red block) + tide pool + ground patches (moss/soil/darksand/swamp, stronger alpha) + bigger trees/bushes with shadows. Shafts REMOVED (day-night.js), dusk wash 0.34->0.20. Footpaths now 2 curved main paths + 2 short branches (no web). 20-structure village, Stone Axe selected, quest step 9 'Raise a Watchtower (B)'. PNG q256."
+ },
+ {
+  "name": "2-drowning.png",
+  "query": "?shot=drowning&seed=20261130",
+  "staging": "Tahap 8 NEW preset 'drowning' (shot 2, the iconic moment): Day 5 18:00 = tide level 1.0 (100%) + Thunderstorm set via debug + giant banner 'THE SEA TAKES BACK VEYRA' (sub 'Tide 100% — the Haven drowns') shown via the game's own Banner system on real state. Shore outpost staged on real sand at the waterline nearest the wreck: 5 wooden walls (one pre-damaged 30 HP) + watchtower + lit campfire; 5 enemies (2 hollowfang, 2 mire-crawler, 1 wisp) wading in from the sea; the wreck floats offshore; tide wash + foam cover the sand. Camera zoom 1.1 centered between outpost and wreck. PNG q256."
+ },
+ {
+  "name": "3-night.png",
+  "query": "?shot=storm&seed=20261130",
+  "staging": "Tahap 8 preset 'storm': Day 5 23:01 night Thunderstorm, camera zoom-in 1.25. 8 enemies (4 hollowfang, 2 mire-crawler, 2 wisp) attacking the palisade; badge 'HOLLOWFANG x3 - CRAWLER x1 NEAR'; player fighting (red ring, bleeding, health 79); callouts MOVED to bottom-center (no longer covering the HUD top): 'Bleeding — losing 0.8 HP/s. Press F to use a Bandage.' + 'Watchtower hit — 136/150 HP left. Repair with Driftwood (E).'; bottom-left cluster (campfire + lean-to + tide pool + glowshrooms). Captured after the storm callout faded; spear thrust attempted (retake, durability check). PNG q256."
+ },
+ {
+  "name": "4-win.jpg",
+  "query": "?shot=win&seed=20261130",
+  "staging": "Tahap 8 preset 'win': Day 7, beacon lit with real E input, day 7 + clock 1435, then clock 390 (dawn) for a SHARP dawn backdrop (dawn wash 0.26->0.18, no blur on the end overlay) with the village clearly visible behind the card: giant tree, lean-tos, palisade, tide pool, ruin columns. Card '★★★ (19/21 ★)' (3 big stars = last night's stars), 10 kills, 24 gathered, 10 crafted, 20 built, score 274, +230 Salvage. Camera zoom 1.2. JPEG q80."
+ }
+]

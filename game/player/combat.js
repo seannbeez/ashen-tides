@@ -1,17 +1,6 @@
-// spear thrust + bleeding + dodge
 import { state, on, addLog, emit } from '../core/game-state.js';
-export const WEAPONS = Object.freeze({
-  'flint-spear': {
-    id: 'flint-spear', name: 'Flint Spear',
-    damage: 22, reach: 66, arc: 1.9, cooldown: 0.45,
-    stamina: 8, durPerHit: 6, maxDur: 100,
-  },
-  'reinforced-spear': {
-    id: 'reinforced-spear', name: 'Reinforced Spear',
-    damage: 34, reach: 78, arc: 2.0, cooldown: 0.35,
-    stamina: 6, durPerHit: 4, maxDur: 150,
-  },
-});
+import { WEAPONS } from '../data/tables.min.js';
+export { WEAPONS };
 const BLEED_CHANCE = 0.4; // a Hollowfang bite may open a bleeding wound
 const BLEED_DPS = 0.8;
 const BLEED_TIME = 8;
@@ -53,11 +42,29 @@ export class Combat {
     this.numbers.length = 0;
     this._sparks.length = 0;
   }
+  maxDurFor(id) {
+    const w = WEAPONS[id];
+    return w ? w.maxDur + (state.metaLevel ? state.metaLevel('spear') * 6 : 0) : 0;
+  }
   durabilityFor(id) {
     const w = WEAPONS[id];
     if (!w) return null;
-    const cur = this.durability[id] !== undefined ? this.durability[id] : w.maxDur;
-    return { cur, max: w.maxDur };
+    const max = this.maxDurFor(id);
+    const cur = this.durability[id] !== undefined ? this.durability[id] : max;
+    return { cur, max };
+  }
+  repairWeapon(id) {
+    const w = WEAPONS[id];
+    if (!w) return false;
+    const max = this.maxDurFor(id);
+    const cur = this.durability[id] !== undefined ? this.durability[id] : max;
+    if (cur >= max) return false;
+    if (this.inventory.count('flint') < 2 || this.inventory.count('driftwood') < 1) return false;
+    this.inventory.removeItem('flint', 2);
+    this.inventory.removeItem('driftwood', 1);
+    this.durability[id] = Math.min(max, cur + 50);
+    addLog('Repaired ' + w.name + ' (+50 durability).');
+    return true;
   }
   get hasWeapon() {
     const id = this.inventory.selectedItemId();
@@ -66,7 +73,7 @@ export class Combat {
   applyEnemyHit(dmg, fx, fy, source = 'Hollowfang') {
     if (this.player.iframes > 0) return false;
     state.deathCause = source;
-    emit('damage:taken', { source, amount: dmg });
+    emit('damage:taken', { source, amount: dmg, dist: Math.round(Math.hypot(this.player.x - fx, this.player.y - fy)) });
     const s = state.stats;
     s.health = Math.max(0, s.health - dmg);
     this.hurtFlash = 0.35;
@@ -121,10 +128,11 @@ export class Combat {
         x: e.x, y: e.y - 26, text: String(w.damage),
         life: 0.8, max: 0.8, crit: killed,
       });
-      for (let k = 0; k < 6; k++) this._sparks.push({ x: e.x, y: e.y - 10, vx: (Math.random() - 0.5) * 180, vy: -30 - Math.random() * 90, life: 0.35 });
+      for (let k = 0; k < 10; k++) this._sparks.push({ x: e.x, y: e.y - 10, vx: (Math.random() - 0.5) * 180, vy: -30 - Math.random() * 90, life: 0.35 });
+      this._sparks.push({ x: e.x, y: e.y - 10, vx: 0, vy: 0, life: 0.3, ring: true });
       this.camera.shake(5, 0.12);
       hitAny = true;
-      const cur = this.durability[id] !== undefined ? this.durability[id] : w.maxDur;
+      const cur = this.durability[id] !== undefined ? this.durability[id] : this.maxDurFor(id);
       const next = cur - w.durPerHit;
       this.durability[id] = next;
       if (next <= 25 && next > 0) addLog(w.name + ' is cracking — craft a new one soon.');
@@ -198,7 +206,8 @@ export class Combat {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.font = '800 17px "Segoe UI", system-ui, sans-serif';
-      for (const n of this.numbers) {
+      for (let i = Math.max(0, this.numbers.length - 6); i < this.numbers.length; i++) {
+        const n = this.numbers[i];
         const sp = camera.worldToScreen(n.x, n.y);
         const a = Math.max(0, n.life / n.max);
         ctx.globalAlpha = a;
@@ -212,18 +221,31 @@ export class Combat {
     }
     for (const s of this._sparks) {
       const sp = camera.worldToScreen(s.x, s.y);
+      if (s.ring) {
+        const r = 8 + (1 - s.life / 0.3) * 26;
+        ctx.strokeStyle = `rgba(255,220,140,${(s.life / 0.3).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
       ctx.fillStyle = `rgba(255,190,90,${(s.life / 0.35).toFixed(2)})`;
       ctx.fillRect(sp.x - 2, sp.y - 2, 4, 4);
     }
     if (this.hurtFlash > 0) {
-      const a = Math.max(0, this.hurtFlash / 0.35) * 0.28;
-      const w = camera.viewWidth;
-      const h = camera.viewHeight;
-      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
-      g.addColorStop(0, 'rgba(180,20,20,0)');
-      g.addColorStop(1, `rgba(180,20,20,${a})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+      const w = camera.viewWidth, h = camera.viewHeight;
+      let sp = this._hurtSprite;
+      if (!sp || sp.width !== w || sp.height !== h) {
+        sp = document.createElement('canvas'); sp.width = w; sp.height = h;
+        const g = sp.getContext('2d');
+        const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
+        gr.addColorStop(0, 'rgba(180,20,20,0)'); gr.addColorStop(1, 'rgba(180,20,20,0.28)');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        this._hurtSprite = sp;
+      }
+      ctx.save(); ctx.globalAlpha = Math.max(0, this.hurtFlash / 0.35);
+      ctx.drawImage(sp, 0, 0); ctx.restore();
     }
     if (this.bleeding) {
       const pulse = 0.5 + 0.3 * Math.sin(performance.now() / 130);

@@ -1,4 +1,3 @@
-// player movement + sprite
 import { TILE_SIZE } from '../world/world-generator.js';
 import { state } from '../core/game-state.js';
 export const PLAYER_RADIUS = 14;
@@ -86,7 +85,10 @@ export class Player {
       }
       const running = input.isHeld('run') && this.stamina > 0;
       let speed = running ? RUN_SPEED : WALK_SPEED;
-      if (this._biomeUnder() === 1) speed *= 0.6; // wading shallow sea
+      const nearBridge = this.building && this.building.isNearBridge(this.x, this.y);
+      if (this._biomeUnder() === 1 && !nearBridge) speed *= 0.6; // wading shallow sea
+      const boots = state.metaLevel ? state.metaLevel('boots') : 0;
+      if (boots > 0) speed *= 1 + 0.06 * boots;
       this.vx = mv.x * speed;
       this.vy = mv.y * speed;
       const nx = this.x + this.vx * dt;
@@ -118,7 +120,7 @@ export class Player {
     if (!camera.visible(ix - 60, iy - 70, 120, 120)) return;
     const bob = this.moving ? Math.sin(this.walkPhase) * 2 : Math.sin(this.walkPhase * 0.2) * 0.8;
     const dodgeRoll = this.dodgeTime > 0 ? Math.sin((1 - this.dodgeTime / DODGE_TIME) * Math.PI) * 6 : 0;
-    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1.22, 1.22); ctx.translate(-s.x, -s.y);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1.53, 1.53); ctx.translate(-s.x, -s.y);
     ctx.fillStyle = 'rgba(8,24,16,0.35)';
     ctx.beginPath();
     ctx.ellipse(s.x, s.y + 16, 18, 7, 0, 0, Math.PI * 2);
@@ -216,6 +218,23 @@ export class Player {
       ctx.moveTo(ax + this.facing * 4, ay - 12);
       ctx.lineTo(ax + this.facing * 12, ay - 8);
       ctx.lineTo(ax + this.facing * 4, ay - 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (held === 'flint-spear' || held === 'reinforced-spear') {
+      const sx = s.x + this.facing * 14;
+      const sy = s.y + 4;
+      ctx.strokeStyle = '#6e4a2a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx - this.facing * 18, sy + 12);
+      ctx.lineTo(sx + this.facing * 16, sy - 14);
+      ctx.stroke();
+      ctx.fillStyle = held === 'reinforced-spear' ? '#c8ccd8' : '#8d93a3';
+      ctx.beginPath();
+      ctx.moveTo(sx + this.facing * 16, sy - 14);
+      ctx.lineTo(sx + this.facing * 24, sy - 6);
+      ctx.lineTo(sx + this.facing * 16, sy - 4);
       ctx.closePath();
       ctx.fill();
     }

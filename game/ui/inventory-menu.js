@@ -1,5 +1,5 @@
 // inventory panel
-import { ITEMS, MAX_WEIGHT, INVENTORY_SLOTS } from '../player/inventory.js';
+import { ITEMS, INVENTORY_SLOTS } from '../player/inventory.js';
 import { on } from '../core/game-state.js';
 export class InventoryMenu {
   constructor(inventory) {
@@ -10,7 +10,9 @@ export class InventoryMenu {
     this._gridEl = null;
     this._weightEl = null;
     this._descEl = null;
+    this.combat = null; // set by main.js: weapon repair
   }
+  setCombat(c) { this.combat = c; }
   init() {
     this.el = document.getElementById('panel-inventory');
     this._gridEl = document.getElementById('inventory-grid');
@@ -23,6 +25,16 @@ export class InventoryMenu {
     if (useBtn) useBtn.addEventListener('click', () => this._useSelectedSlot());
     const dropBtn = document.getElementById('btn-inv-drop');
     if (dropBtn) dropBtn.addEventListener('click', () => this._dropSelectedSlot());
+    const actions = this.el ? this.el.querySelector('.panel-actions') : null;
+    if (actions && !document.getElementById('btn-inv-repair')) {
+      const repairBtn = document.createElement('button');
+      repairBtn.id = 'btn-inv-repair';
+      repairBtn.className = 'panel-btn';
+      repairBtn.textContent = 'Repair (2 Flint + 1 Driftwood)';
+      repairBtn.addEventListener('click', () => this._repairSelectedSlot());
+      actions.appendChild(repairBtn);
+      this._repairBtn = repairBtn;
+    }
     on('inventory:change', () => { if (this.open) this.refresh(); });
   }
   toggle() { if (this.open) this.closePanel(); else this.openPanel(); }
@@ -54,6 +66,12 @@ export class InventoryMenu {
     }
     this.refresh();
   }
+  _repairSelectedSlot() {
+    const slot = this.inventory.slots[this.selectedSlot];
+    if (!slot || !this.combat) return;
+    if (this.combat.repairWeapon(slot.id)) this.refresh();
+    else this.refresh();
+  }
   _dropSelectedSlot() {
     const slot = this.inventory.slots[this.selectedSlot];
     if (!slot) return;
@@ -82,16 +100,28 @@ export class InventoryMenu {
       this._gridEl.appendChild(cell);
     }
     const w = this.inventory.weight();
+    const maxW = this.inventory.maxWeight();
     if (this._weightEl) {
-      this._weightEl.textContent = 'Weight ' + w.toFixed(1) + ' / ' + MAX_WEIGHT;
+      this._weightEl.textContent = 'Weight ' + w.toFixed(1) + ' / ' + maxW;
       const fill = document.getElementById('inventory-weight-fill');
-      if (fill) fill.style.width = Math.min(100, (w / MAX_WEIGHT) * 100) + '%';
+      if (fill) fill.style.width = Math.min(100, (w / maxW) * 100) + '%';
     }
     const slot = this.inventory.slots[this.selectedSlot];
     if (this._descEl) {
-      this._descEl.textContent = slot
-        ? ITEMS[slot.id].name + ' ×' + slot.qty + ' — ' + ITEMS[slot.id].desc
-        : 'Click a slot to inspect it. Use and Drop act on the selected slot.';
+      if (!slot) {
+        this._descEl.textContent = 'Click a slot to inspect it. Use and Drop act on the selected slot.';
+      } else {
+        let text = ITEMS[slot.id].name + ' ×' + slot.qty + ' — ' + ITEMS[slot.id].desc;
+        if (this.combat && ITEMS[slot.id].durability) {
+          const d = this.combat.durabilityFor(slot.id);
+          if (d) text += ' · Durability ' + d.cur + '/' + d.max + ' — Repair costs 2 Flint + 1 Driftwood (+50).';
+        }
+        this._descEl.textContent = text;
+      }
+    }
+    if (this._repairBtn) {
+      const isWeapon = !!slot && !!ITEMS[slot.id].durability;
+      this._repairBtn.classList.toggle('hidden', !isWeapon);
     }
   }
 }

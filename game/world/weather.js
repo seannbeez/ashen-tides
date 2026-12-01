@@ -1,12 +1,6 @@
-// weather + rain/fog/storm + particles
 import { state, emit } from '../core/game-state.js';
 import { mulberry32 } from './world-generator.js';
-export const WEATHER_KINDS = Object.freeze({
-  CLEAR: 'Clear',
-  RAIN: 'Heavy Rain',
-  FOG: 'Dense Fog',
-  STORM: 'Thunderstorm',
-});
+import { WEATHER_KINDS } from '../data/tables.min.js';
 function forecastFor(seed, day) {
   const rng = mulberry32(seed + day * 31 + 7);
   const windows = [];
@@ -49,10 +43,10 @@ export class Weather {
     }
     this._bolt = null;
     this._motes = [];
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 56; i++) {
       this._motes.push({
         x: rng(), y: rng(), ph: rng() * 9, sp: 0.3 + rng() * 0.7,
-        k: i < 24 ? 0 : i < 36 ? 1 : 2,
+        k: i < 28 ? 0 : i < 40 ? 1 : 2,
       });
     }
   }
@@ -92,7 +86,7 @@ export class Weather {
     if (this.current === WEATHER_KINDS.STORM) {
       this._flashT -= dt;
       if (this._flashT <= 0) {
-        this._flash = 0.55;
+        this._flash = (state.settings && state.settings.reduceFlash) ? 0.15 : 0.55;
         this._flashT = 4 + Math.random() * 5;
         const bx = 0.15 + Math.random() * 0.7;
         this._bolt = [[bx, 0]];
@@ -132,6 +126,7 @@ export class Weather {
       }
     }
   }
+  isRaining() { return this.current === WEATHER_KINDS.RAIN || this.current === WEATHER_KINDS.STORM; }
   tempDrain() {
     if (this.current === WEATHER_KINDS.RAIN) return 0.5;
     if (this.current === WEATHER_KINDS.STORM) return 0.8;
@@ -140,20 +135,20 @@ export class Weather {
   }
   detectFactor() { return this.current === WEATHER_KINDS.FOG ? 0.6 : 1; }
   spawnFactor() { return this.current === WEATHER_KINDS.STORM ? 1.6 : 1; }
-  flash() { this._flash = 0.7; }
+  flash() { this._flash = (state.settings && state.settings.reduceFlash) ? 0.15 : 0.7; }
   render(ctx, camera, width, height) {
     const m = state.clockMinutes;
     const night = m >= 1200 || m < 300;
     const day = m >= 480 && m < 1020;
     for (const p of this._motes) {
-      if (p.k === 0 && !night) continue;
+      if (p.k === 0 && (!night || this.current === WEATHER_KINDS.RAIN || this.current === WEATHER_KINDS.STORM)) continue;
       if (p.k === 1 && !day) continue;
       const x = p.x * width, y = p.y * height;
       if (p.k === 0) {
         const tw = 0.35 + 0.4 * Math.abs(Math.sin(this._t * 2 + p.ph));
         ctx.fillStyle = `rgba(190,255,140,${(tw * 0.5).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(x, y, 6, 0, Math.PI * 2);
+        ctx.arc(x, y, 8, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = `rgba(220,255,170,${tw.toFixed(2)})`;
         ctx.beginPath();

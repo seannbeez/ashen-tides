@@ -1,4 +1,3 @@
-// shared state + event bus
 export const SCHEMA_VERSION = 1;
 export const SCENES = Object.freeze({
   MENU: 'menu',
@@ -6,6 +5,11 @@ export const SCENES = Object.freeze({
   PAUSE: 'pause',
   GAMEOVER: 'gameover',
   WIN: 'win',
+});
+export const DIFF = Object.freeze({
+  castaway: { drain: 0.7, spawn: 0.75, rescueDay: 7, label: 'Castaway', desc: 'Gentle drains, fewer creatures, rescue Day 7.' },
+  survivor: { drain: 1, spawn: 1, rescueDay: 7, label: 'Survivor', desc: 'The intended balance. Rescue Day 7.' },
+  drowned: { drain: 1.4, spawn: 1.5, rescueDay: 6, label: 'Drowned', desc: 'Harsh drains, more creatures, rescue Day 6.' },
 });
 export function defaultStats() {
   return { health: 100, hunger: 100, temperature: 100, stamina: 100 };
@@ -15,6 +19,13 @@ export const state = {
   day: 1,
   clockMinutes: 7 * 60, // 07:00 — dawn of Day 1
   seed: 20261130,
+  mode: 'campaign', // campaign | endless | daily
+  difficulty: 'survivor', // castaway | survivor | drowned
+  rescueDay: 7, // set from DIFF at boot / on settings change
+  settings: null, // systems/settings.js (filled by main.js at boot)
+  meta: null, // systems/meta.js (filled by main.js at boot)
+  metaLevel: null, // (id) => owned upgrade level (set by main.js)
+  crateBonus: 0, // +10 max weight per Storage Crate built (building.js)
   flags: {
     beaconLit: false,
     havenBuilt: false,

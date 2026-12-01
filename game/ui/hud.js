@@ -2,6 +2,9 @@
 import { state, on, addLog } from '../core/game-state.js';
 import { formatClock } from '../world/day-night.js';
 import { ITEMS } from '../player/inventory.js';
+import { WEAPONS } from '../player/combat.js';
+import { RATES } from '../player/survival-stats.js';
+import { QUEST_STEPS } from '../systems/quests.js';
 const STAT_DEFS = [
   { key: 'health', label: 'Health', cls: 'stat-health' },
   { key: 'hunger', label: 'Hunger', cls: 'stat-hunger' },
@@ -24,9 +27,18 @@ export class Hud {
     this._suppressNotify = false; // set while shot presets run
     this.combat = null; // set by main.js: durability bars in the hotbar
     this._enemyList = null; // set by main.js: threat badge + minimap dots
+    this.weather = null; this.building = null; this.engine = null;
+    this.map = null; this.survival = null;
   }
   setCombat(c) { this.combat = c; }
   setEnemyList(fn) { this._enemyList = fn; }
+  setSystems({ weather, building, engine, map, survival }) {
+    this.weather = weather || null;
+    this.building = building || null;
+    this.engine = engine || null;
+    this.map = map || null;
+    this.survival = survival || null;
+  }
   init() {
     const q = (id) => document.getElementById(id);
     this.el.hud = q('hud');
@@ -45,6 +57,7 @@ export class Hud {
     this.el.threat = q('hud-threat');
     this.el.threatText = q('hud-threat-text');
     this.el.toasts = q('hud-toasts');
+    this.el.minimapLabel = q('hud-minimap-label');
     this._mapCanvas = q('hud-minimap');
     this.el.bars = {};
     for (const def of STAT_DEFS) {
@@ -57,6 +70,10 @@ export class Hud {
     this._buildMinimapImage();
     this._buildChips();
     this._buildTideMeter();
+    this._buildStatRates();
+    this._buildQuestList();
+    this._buildGearPanel();
+    this._buildHints();
     on('log:add', (text) => this._pushLog(text));
     for (const line of state.log) this._pushLog(line);
     on('inventory:add', ({ id, qty }) => this.notify('+' + qty + ' ' + (this._itemName(id))));
@@ -74,6 +91,53 @@ export class Hud {
     this.el.toasts.appendChild(el);
     while (this.el.toasts.children.length > 4) this.el.toasts.removeChild(this.el.toasts.firstChild);
     window.setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 3000);
+  }
+  _buildStatRates() {
+    this.el.rates = {};
+    for (const def of STAT_DEFS) {
+      const bar = this.el.bars[def.key];
+      if (!bar || !bar.num || !bar.num.parentNode) continue;
+      const span = document.createElement('span');
+      span.className = 'stat-rate';
+      span.textContent = '';
+      bar.num.parentNode.appendChild(span);
+      this.el.rates[def.key] = span;
+    }
+  }
+  _buildQuestList() {
+    if (!this.el.questText) return;
+    const list = document.createElement('div');
+    list.id = 'hud-quest-list';
+    this.el.questText.parentNode.replaceChild(list, this.el.questText);
+    this.el.questList = list;
+    this.el.questText = null;
+  }
+  _buildGearPanel() {
+    const panel = document.createElement('div');
+    panel.id = 'hud-gear';
+    panel.className = 'hud-panel';
+    panel.innerHTML = '<div class="hud-gear-title">GEAR</div>' +
+      '<div class="hud-gear-row"><span class="hud-gear-label">Weapon</span><span id="hud-gear-weapon">—</span></div>' +
+      '<div class="hud-gear-row"><span class="hud-gear-label">Weight</span><span id="hud-gear-weight">—</span></div>' +
+      '<div class="hud-gear-row"><span class="hud-gear-label">Shelter</span><span id="hud-gear-shelter">—</span></div>' +
+      '<div class="hud-gear-row"><span class="hud-gear-label">Salvage</span><span id="hud-gear-salvage">—</span></div>' +
+      '<div class="hud-gear-row" id="hud-gear-fps-row"><span class="hud-gear-label">FPS</span><span id="hud-gear-fps">—</span></div>';
+    this.el.gearWeapon = panel.querySelector('#hud-gear-weapon');
+    this.el.gearWeight = panel.querySelector('#hud-gear-weight');
+    this.el.gearShelter = panel.querySelector('#hud-gear-shelter');
+    this.el.gearSalvage = panel.querySelector('#hud-gear-salvage');
+    this.el.gearFpsRow = panel.querySelector('#hud-gear-fps-row');
+    this.el.gearFps = panel.querySelector('#hud-gear-fps');
+    const anchor = document.getElementById('hud-minimap-wrap');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
+    else this.el.hud.appendChild(panel);
+  }
+  _buildHints() {
+    const bar = document.createElement('div');
+    bar.id = 'hud-hints';
+    bar.textContent = 'B Build · C Craft · I Pack · J Journal · M Map · F Use · Q Drop · Esc Menu';
+    this.el.hud.appendChild(bar);
+    this.el.hints = bar;
   }
   _buildHotbar() {
     if (!this.el.hotbar) return;
@@ -178,6 +242,20 @@ export class Hud {
       if (bar && bar.fill) bar.fill.style.width = v + '%';
       if (bar && bar.num) bar.num.textContent = String(v);
     }
+    if (this.el.rates) this._updateRates(s);
+    if (this.el.questList) this._updateQuestList();
+    if (this.el.gearWeapon) this._updateGear();
+    if (this.el.minimapLabel) {
+      const tx = Math.floor(this.player.x / 32);
+      const ty = Math.floor(this.player.y / 32);
+      const fog = this.weather && this.weather.current === 'Dense Fog' ? 'Fog' : 'Clear';
+      this.el.minimapLabel.textContent = 'Veyra · (' + tx + ', ' + ty + ') · ' +
+        formatClock(state.clockMinutes) + ' · ' + Math.round(s.temperature) + '° · ' + fog;
+    }
+    if (this.el.hints) {
+      const showHints = !state.settings || state.settings.showHints !== false;
+      this.el.hints.classList.toggle('hidden', !showHints);
+    }
     if (this.el.dayNum) this.el.dayNum.textContent = String(state.day);
     if (this.el.clock) this.el.clock.textContent = formatClock(state.clockMinutes);
     if (this.el.phase) this.el.phase.textContent = this.dayNight.label;
@@ -197,18 +275,27 @@ export class Hud {
     }
     if (this.el.drowning) {
       const lvl = typeof state.tideLevel === 'number' ? Math.round(state.tideLevel * 100) : 50;
-      const daysLeft = Math.max(0, 8 - state.day);
-      this.el.drowning.textContent = state.flags.beaconLit
-        ? 'THE DROWNING — Beacon lit · hold the Haven to Day 8 dawn'
-        : 'THE DROWNING — the sea takes back Veyra · Tide ' + lvl + '% ' + state.tide +
-          ' · Rescue in ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's');
+      if (state.mode === 'endless') {
+        this.el.drowning.textContent = 'THE DROWNING — Endless Tide · Day ' + state.day +
+          ' survived · Tide ' + lvl + '% ' + state.tide;
+      } else {
+        const daysLeft = Math.max(0, state.rescueDay + 1 - state.day);
+        this.el.drowning.textContent = state.flags.beaconLit
+          ? 'THE DROWNING — Beacon lit · hold the Haven to Day ' + (state.rescueDay + 1) + ' dawn'
+          : 'THE DROWNING — the sea takes back Veyra · Tide ' + lvl + '% ' + state.tide +
+            ' · Rescue in ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's');
+      }
     }
     const journey = Math.max(0, Math.min(1, state.journey));
     if (this.el.journeyFill) this.el.journeyFill.style.width = Math.round(journey * 100) + '%';
     if (this.el.journeyLabel) {
-      this.el.journeyLabel.textContent = state.flags.beaconLit
-        ? 'Beacon lit — survive to Day 7'
-        : 'Journey to the Ancient Beacon — Day ' + state.day + ' / 7';
+      if (state.mode === 'endless') {
+        this.el.journeyLabel.textContent = 'Endless Tide — Day ' + state.day + ' survived · no rescue comes';
+      } else {
+        this.el.journeyLabel.textContent = state.flags.beaconLit
+          ? 'Beacon lit — survive to Day ' + state.rescueDay
+          : 'Journey to the Ancient Beacon — Day ' + state.day + ' / ' + state.rescueDay;
+      }
     }
     if (this.el.questText && this.quests) {
       this.el.questText.textContent = this.quests.currentObjective();
@@ -242,6 +329,71 @@ export class Hud {
       }
     }
     this._drawMinimap();
+  }
+  _updateRates(s) {
+    const r = this.survival ? this.survival.drainRates() : null;
+    let hRate = '—';
+    if (r) {
+      const net = -r.hunger + ((r.raining && r.nearCollector) ? 0.3 : 0);
+      hRate = (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + '/s';
+    }
+    let tRate = '—';
+    if (r) {
+      if (r.nearFire) tRate = '+' + r.tempFire.toFixed(1) + '/s';
+      else if ((r.phase === 'night' || r.phase === 'midnight') && r.nearShelter) tRate = '+' + r.tempShelter.toFixed(1) + '/s';
+      else if (r.phase === 'night' || r.phase === 'midnight') tRate = '−' + (r.tempNight + r.weatherDrain).toFixed(1) + '/s';
+      else tRate = '→' + (r.phase === 'day' ? '85°' : r.phase === 'dawn' ? '70°' : '45°');
+    }
+    let hpRate = '—';
+    let dmg = 0;
+    if (s.hunger <= 0) dmg += RATES.healthStarve;
+    if (s.temperature < 25) dmg += RATES.healthFreeze;
+    if (s.temperature <= 0) dmg += RATES.healthFreezeHard;
+    if (dmg > 0) hpRate = '−' + dmg.toFixed(1) + '/s';
+    else if (s.health < 100 && s.hunger > 60 && s.temperature > 50) hpRate = '+' + RATES.healthRegen.toFixed(1) + '/s';
+    const stRate = (this.building && this.building.isNearShelter(this.player.x, this.player.y)) ? '+18/s' : '+9/s';
+    const rates = { health: hpRate, hunger: hRate, temperature: tRate, stamina: stRate };
+    for (const k in rates) if (this.el.rates[k]) this.el.rates[k].textContent = rates[k];
+  }
+  _updateQuestList() {
+    if (!this.quests || !this.el.questList) return;
+    const q = this.quests;
+    if (q.done) {
+      this.el.questList.innerHTML = '<div class="quest-row done"><span class="quest-mark">✓</span><span class="quest-text">All quests complete — the Beacon held.</span></div>';
+      return;
+    }
+    let html = '';
+    for (let i = q.step; i < Math.min(q.step + 3, QUEST_STEPS.length); i++) {
+      const step = QUEST_STEPS[i];
+      const t = step.target;
+      let count = '';
+      if (t.count) count = ((q.counts[i] || 0)) + '/' + t.count;
+      else if (t.surviveDay) count = 'Day ' + state.day + '/' + t.surviveDay;
+      else if (t.surviveNight) count = 'Night ' + state.day;
+      html += '<div class="quest-row' + (i === q.step ? ' current' : '') + '"><span class="quest-mark">' +
+        (i === q.step ? '▸' : '○') + '</span><span class="quest-text">' + step.text + '</span>' +
+        (count ? '<span class="quest-count">' + count + '</span>' : '') + '</div>';
+    }
+    this.el.questList.innerHTML = html;
+  }
+  _updateGear() {
+    const sel = this.inventory ? this.inventory.selectedItemId() : null;
+    if (sel && WEAPONS[sel] && this.combat) {
+      const d = this.combat.durabilityFor(sel);
+      this.el.gearWeapon.textContent = d ? WEAPONS[sel].name + ' ' + d.cur + '/' + d.max : WEAPONS[sel].name;
+    } else if (sel) {
+      this.el.gearWeapon.textContent = (ITEMS[sel] ? ITEMS[sel].name : sel) + ' ×' + (this.inventory ? this.inventory.count(sel) : 0);
+    } else {
+      this.el.gearWeapon.textContent = '—';
+    }
+    if (this.inventory) {
+      this.el.gearWeight.textContent = this.inventory.weight().toFixed(1) + ' / ' + this.inventory.maxWeight();
+    }
+    if (this.building) this.el.gearShelter.textContent = this.building.shelterQuality();
+    this.el.gearSalvage.textContent = state.meta ? String(state.meta.salvage) : '0';
+    const showFps = state.settings ? state.settings.showFps : false;
+    if (this.el.gearFpsRow) this.el.gearFpsRow.classList.toggle('hidden', !showFps);
+    if (showFps && this.el.gearFps) this.el.gearFps.textContent = this.engine ? String(this.engine.fps) : '—';
   }
   _drawMinimap() {
     const c = this._mapCanvas;

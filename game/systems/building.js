@@ -1,4 +1,3 @@
-// placeable structures + repair
 import { state, emit, addLog } from '../core/game-state.js';
 import { TILE_SIZE } from '../world/world-generator.js';
 export const CAMPFIRE_WARM_RADIUS = 170;
@@ -12,12 +11,8 @@ export const REPAIR_RADIUS = 80;
 export const REPAIR_PER_WOOD = 25; // durability per Driftwood
 export const SHELTER_WARM_RADIUS = 120;
 export const STRUCTURE_HIT_RADIUS = 50; // enemy bite reach vs a structure
-export const PLACEABLE = Object.freeze({
-  campfire: { name: 'Campfire' },
-  'wooden-wall': { name: 'Wooden Wall' },
-  'lean-to': { name: 'Lean-to Shelter' },
-  'fishing-trap': { name: 'Fishing Trap' },
-});
+import { PLACEABLE } from '../data/tables.min.js';
+import { STRUCT_DEFS } from '../data/tables.min.js';
 export class Building {
   constructor({ world, player, input, inventory, hud, camera }) {
     this.world = world;
@@ -38,9 +33,10 @@ export class Building {
     this.refuelTarget = null;
     this.repairTarget = null;
   }
+  warmRadius() { return CAMPFIRE_WARM_RADIUS + (state.metaLevel ? state.metaLevel('hearth') * 30 : 0); }
   nearestFire(x, y) {
     let best = null;
-    let bestD = CAMPFIRE_WARM_RADIUS * CAMPFIRE_WARM_RADIUS;
+    let bestD = this.warmRadius() * this.warmRadius();
     for (const s of this.structures) {
       if (s.kind !== 'campfire' || s.fuel <= 0) continue;
       const dx = s.x - x;
@@ -68,7 +64,7 @@ export class Building {
     let best = null;
     let bestD = r * r;
     for (const s of this.structures) {
-      if (s.kind !== 'wooden-wall' && s.kind !== 'lean-to') continue;
+      if (!['wooden-wall', 'lean-to', 'spike-trap', 'defensive-gate', 'watchtower'].includes(s.kind)) continue;
       const dx = s.x - x;
       const dy = s.y - y;
       const d = dx * dx + dy * dy;
@@ -82,8 +78,9 @@ export class Building {
     s.hp = Math.max(0, (s.hp || 0) - dmg);
     s.flash = this._t;
     if (s.hp <= 0) {
-      const name = s.kind === 'wooden-wall' ? 'Wooden Wall' : 'Lean-to Shelter';
+      const name = (PLACEABLE[s.kind] || STRUCT_DEFS[s.kind] || { name: s.kind }).name;
       this.structures.splice(this.structures.indexOf(s), 1);
+      this.syncCrateBonus();
       addLog('A ' + name + ' was torn apart by the Hollowfang!');
       emit('structure:break', { kind: s.kind, x: s.x, y: s.y });
     } else {
@@ -114,7 +111,36 @@ export class Building {
     if (kind === 'wooden-wall') return this.placeWall(x, y);
     if (kind === 'lean-to') return this.placeLeanTo(x, y);
     if (kind === 'fishing-trap') return this.placeTrap(x, y);
-    return null;
+    const def = STRUCT_DEFS[kind];
+    if (!def) return null;
+    const s = { kind, x: Math.round(x), y: Math.round(y), hp: def.hp, maxHp: def.hp };
+    if (kind === 'herb-garden') s.yieldIn = 90;
+    if (kind === 'drying-rack') s.yieldIn = 60;
+    this.structures.push(s);
+    this.syncCrateBonus();
+    emit('build', { kind, x: s.x, y: s.y });
+    return s;
+  }
+  countKind(kind) { let n = 0; for (const s of this.structures) if (s.kind === kind) n++; return n; }
+  syncCrateBonus() { state.crateBonus = this.countKind('storage-crate'); }
+  _nearKind(kind, x, y, r) { const r2 = r * r; for (const s of this.structures) { if (s.kind !== kind) continue; const dx = s.x - x, dy = s.y - y; if (dx * dx + dy * dy < r2) return true; } return false; }
+  isNearCollector(x, y, r = 120) { return this._nearKind('rain-collector', x, y, r); }
+  isNearBridge(x, y, r = 90) { return this._nearKind('wooden-bridge', x, y, r); }
+  isNearTower(x, y, r = 220) { return this._nearKind('watchtower', x, y, r); }
+  isNearGarden(x, y, r = 120) { return this._nearKind('herb-garden', x, y, r); }
+  shelterQuality() {
+    const roofs = this.countKind('lean-to');
+    const walls = this.countKind('wooden-wall') + this.countKind('defensive-gate');
+    if (!roofs) return 'None';
+    if (roofs >= 2 || walls >= 4) return 'Fortified';
+    if (walls >= 2) return 'Sturdy';
+    return 'Basic';
+  }
+  startPlacing(kind) {
+    if (!PLACEABLE[kind]) return false;
+    if (this.inventory.count(kind) <= 0) { addLog('No ' + PLACEABLE[kind].name + ' in your pack — craft one first.'); return false; }
+    this.placing = kind;
+    return true;
   }
   placeTrap(x, y) {
     const s = { kind: 'fishing-trap', x: Math.round(x), y: Math.round(y), yieldIn: 90 };
@@ -140,6 +166,20 @@ export class Building {
         s.fuel = Math.max(0, s.fuel - CAMPFIRE_FUEL_DRAIN * dt);
         if (s.fuel <= 0) addLog('The campfire burned out — feed it Driftwood.');
       }
+      if (s.kind === 'herb-garden') {
+        s.yieldIn -= dt;
+        if (s.yieldIn <= 0) {
+          if (this.inventory.addItem('herb', 1) > 0) { s.yieldIn = 90; addLog('The Herb Garden grew a Medicinal Herb.'); }
+          else s.yieldIn = 10;
+        }
+      }
+      if (s.kind === 'drying-rack') {
+        s.yieldIn -= dt;
+        if (s.yieldIn <= 0) {
+          s.yieldIn = 60;
+          if (this.inventory.removeItem('raw-fish', 1) > 0) { this.inventory.addItem('cooked-fish', 1); addLog('The Drying Rack dried a fish into Cooked Fish.'); }
+        }
+      }
     }
     this.refuelTarget = null;
     if (!this.placing && this.inventory.count('driftwood') > 0) {
@@ -156,34 +196,23 @@ export class Building {
     if (!this.placing && this.inventory.count('driftwood') > 0) {
       let bestD = REPAIR_RADIUS * REPAIR_RADIUS;
       for (const s of this.structures) {
-        if ((s.kind !== 'wooden-wall' && s.kind !== 'lean-to') || s.hp >= s.maxHp) continue;
+        if (s.hp === undefined || s.hp >= s.maxHp) continue;
         const dx = s.x - this.player.x;
         const dy = s.y - this.player.y;
         const d = dx * dx + dy * dy;
         if (d < bestD) { bestD = d; this.repairTarget = s; }
       }
     }
-    if (this.repairTarget && this.input.wasPressed('interact')) {
+    const nearBeacon = Math.hypot(this.player.x - this.world.beacon.x, this.player.y - this.world.beacon.y) < 90;
+    if (!nearBeacon && this.repairTarget && this.input.wasPressed('interact')) {
       this.inventory.removeItem('driftwood', 1);
       this.repairTarget.hp = Math.min(this.repairTarget.maxHp, this.repairTarget.hp + REPAIR_PER_WOOD);
-      addLog('Repaired ' + (this.repairTarget.kind === 'wooden-wall' ? 'Wooden Wall' : 'Lean-to Shelter') +
+      addLog('Repaired ' + (PLACEABLE[this.repairTarget.kind] || { name: this.repairTarget.kind }).name +
         ' (+' + REPAIR_PER_WOOD + ' durability).');
-    } else if (this.refuelTarget && this.input.wasPressed('interact')) {
+    } else if (!nearBeacon && this.refuelTarget && this.input.wasPressed('interact')) {
       this.inventory.removeItem('driftwood', 1);
       this.refuelTarget.fuel = Math.min(CAMPFIRE_FUEL_MAX, this.refuelTarget.fuel + CAMPFIRE_REFUEL);
       addLog('Fed the campfire (+' + CAMPFIRE_REFUEL + ' fuel).');
-    }
-    if (this.input.wasPressed('build')) {
-      if (this.placing) {
-        this.placing = null;
-      } else {
-        const sel = this.inventory.selectedItemId();
-        if (sel && PLACEABLE[sel]) {
-          this.placing = sel;
-        } else {
-          addLog('Select a placeable item in your hotbar (1–8), then press B.');
-        }
-      }
     }
     if (this.placing) {
       const name = PLACEABLE[this.placing].name;
@@ -229,20 +258,26 @@ export class Building {
         this.structures.push({ kind: 'lean-to', x: s.x | 0, y: s.y | 0, hp: Math.max(0, s.hp ?? SHELTER_HP_MAX), maxHp: SHELTER_HP_MAX });
       } else if (s.kind === 'fishing-trap') {
         this.structures.push({ kind: 'fishing-trap', x: s.x | 0, y: s.y | 0, yieldIn: 90 });
+      } else if (STRUCT_DEFS[s.kind]) {
+        const d = STRUCT_DEFS[s.kind];
+        const ns = { kind: s.kind, x: s.x | 0, y: s.y | 0, hp: Math.max(0, s.hp ?? d.hp), maxHp: d.hp };
+        if (s.kind === 'herb-garden') ns.yieldIn = 90;
+        if (s.kind === 'drying-rack') ns.yieldIn = 60;
+        this.structures.push(ns);
       }
     }
+    this.syncCrateBonus();
     return true;
   }
   render(ctx) {
     const camera = this.camera;
+    camera.zoomIn(ctx);
     for (const s of this.structures) {
       if (!camera.visible(s.x - 90, s.y - 90, 180, 180)) continue;
       const p = camera.worldToScreen(s.x, s.y);
-      if (s.kind === 'campfire') this._renderCampfire(ctx, s, p);
-      else if (s.kind === 'wooden-wall') this._renderWall(ctx, s, p);
-      else if (s.kind === 'lean-to') this._renderLeanTo(ctx, s, p);
-      else if (s.kind === 'fishing-trap') this._renderTrap(ctx, s, p);
-      if (s.kind !== 'campfire' && s.hp !== undefined) {
+      if (this._renderStructure) this._renderStructure(ctx, s, p, this._t, this.player);
+      else { ctx.fillStyle = '#b99a68'; ctx.fillRect(p.x - 12, p.y - 12, 24, 24); }
+      if (s.kind !== 'campfire' && s.hp !== undefined && state.scene === 'play') {
         const dp = Math.hypot(this.player.x - s.x, this.player.y - s.y);
         if (dp < 220) {
           ctx.fillStyle = 'rgba(10,20,34,0.7)';
@@ -252,212 +287,19 @@ export class Building {
         }
       }
     }
-    if (this.placing) {
-      const gx = this.player.x + this.player.facing * 44;
-      const gy = this.player.y;
-      const p = camera.worldToScreen(gx, gy);
-      const tx = Math.floor(gx / TILE_SIZE);
-      const ty = Math.floor(gy / TILE_SIZE);
-      const ok = this.world.walkable(tx, ty);
-      ctx.strokeStyle = ok ? 'rgba(120,255,150,0.9)' : 'rgba(255,90,70,0.9)';
-      ctx.lineWidth = 2;
-      if (this.placing === 'wooden-wall') {
-        ctx.beginPath();
-        ctx.moveTo(p.x - 22, p.y - 14);
-        ctx.lineTo(p.x + 22, p.y - 14);
-        ctx.moveTo(p.x - 22, p.y + 8);
-        ctx.lineTo(p.x + 22, p.y + 8);
-        ctx.stroke();
-      } else if (this.placing === 'lean-to') {
-        ctx.beginPath();
-        ctx.moveTo(p.x - 24, p.y + 8);
-        ctx.lineTo(p.x, p.y - 20);
-        ctx.lineTo(p.x + 24, p.y + 8);
-        ctx.closePath();
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,180,80,0.45)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y - 6, 9, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    if (this._renderFootpaths) this._renderFootpaths(ctx, this.structures, camera, this._t);
+    if (this.placing && this._renderGhost) this._renderGhost(ctx, this.placing, this.player, this.world, camera);
+    camera.zoomOut(ctx);
   }
-  _renderCampfire(ctx, s, p) {
-    const lit = s.fuel > 0;
-    if (lit) {
-      const glow = ctx.createRadialGradient(p.x, p.y - 8, 4, p.x, p.y - 8, 110);
-      glow.addColorStop(0, 'rgba(255,180,80,0.50)');
-      glow.addColorStop(0.6, 'rgba(255,140,50,0.18)');
-      glow.addColorStop(1, 'rgba(255,140,50,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y - 8, 110, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#6b6f7a';
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.ellipse(p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 9, 5, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.strokeStyle = '#5a3d28';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(p.x - 10, p.y + 2);
-    ctx.lineTo(p.x + 10, p.y - 4);
-    ctx.moveTo(p.x + 10, p.y + 2);
-    ctx.lineTo(p.x - 10, p.y - 4);
-    ctx.stroke();
-    if (lit) {
-      const f = Math.sin(this._t * 9) * 1.5;
-      const flames = [
-        { w: 12, h: 22, c: '#ff7a3d' },
-        { w: 8, h: 16, c: '#ffb13d' },
-        { w: 4.5, h: 10, c: '#ffe9a8' },
-      ];
-      for (const fl of flames) {
-        ctx.fillStyle = fl.c;
-        ctx.beginPath();
-        ctx.moveTo(p.x - fl.w / 2, p.y - 2);
-        ctx.quadraticCurveTo(p.x - fl.w / 2, p.y - fl.h, p.x + f, p.y - fl.h - 6);
-        ctx.quadraticCurveTo(p.x + fl.w / 2, p.y - fl.h, p.x + fl.w / 2, p.y - 2);
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = 'rgba(60,64,76,0.8)';
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 8, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const dp = Math.hypot(this.player.x - s.x, this.player.y - s.y);
-    if (dp < 220) {
-      ctx.fillStyle = 'rgba(10,20,34,0.7)';
-      ctx.fillRect(p.x - 20, p.y - 40, 40, 6);
-      ctx.fillStyle = s.fuel > 25 ? '#ffb13d' : '#e74c3c';
-      ctx.fillRect(p.x - 19, p.y - 39, 38 * (s.fuel / CAMPFIRE_FUEL_MAX), 4);
-    }
+  // Warm light that punches through the night grade: drawn AFTER the
+  // day/night overlay (main.js calls it there), so lit fires stay warm in the dark.
+  renderGlow(ctx) {
+    if (this._renderGlow) this._renderGlow(ctx, this.structures, this.camera, this._t);
   }
-  _renderTrap(ctx, s, p) {
-    ctx.fillStyle = 'rgba(8,24,16,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 8, 20, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#a8845a';
-    ctx.lineWidth = 2.5;
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath();
-      ctx.moveTo(p.x + k * 7, p.y + 8);
-      ctx.lineTo(p.x + k * 4, p.y - 12);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = '#6e4f30';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y - 2, 14, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 4, 16, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    if (s.yieldIn !== undefined && s.yieldIn < 20) {
-      ctx.fillStyle = '#d8e4ea';
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 2, 5, 2.5, 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  _damageTint(ctx, s, p, w, h) {
-    if (s.flash !== undefined && this._t - s.flash < 0.3) {
-      ctx.fillStyle = `rgba(231,76,60,${0.45 * (1 - (this._t - s.flash) / 0.3)})`;
-      ctx.fillRect(p.x - w / 2, p.y - h, w, h);
-    }
-    if (s.hp !== undefined && s.hp < s.maxHp * 0.6) {
-      ctx.strokeStyle = 'rgba(20,12,8,0.8)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(p.x - w / 4, p.y - h + 4);
-      ctx.lineTo(p.x - w / 8, p.y - h / 2);
-      ctx.lineTo(p.x - w / 4, p.y - 2);
-      ctx.moveTo(p.x + w / 5, p.y - h + 6);
-      ctx.lineTo(p.x + w / 10, p.y - h / 2);
-      ctx.lineTo(p.x + w / 4, p.y - 4);
-      ctx.stroke();
-    }
-  }
-  _renderWall(ctx, s, p) {
-    ctx.fillStyle = 'rgba(8,24,16,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 10, 26, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    for (let k = -2; k <= 2; k++) {
-      const lx = p.x + k * 11;
-      const top = -30 - ((k + 2) % 2) * 3;
-      const g = ctx.createLinearGradient(lx - 5, p.y + 10, lx + 5, p.y + 10);
-      g.addColorStop(0, '#8a6a42');
-      g.addColorStop(0.5, '#b99a68');
-      g.addColorStop(1, '#6e4f30');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(lx - 5, p.y + 10);
-      ctx.lineTo(lx - 5, p.y + top + 6);
-      ctx.lineTo(lx, p.y + top);
-      ctx.lineTo(lx + 5, p.y + top + 6);
-      ctx.lineTo(lx + 5, p.y + 10);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.strokeStyle = '#5a3d28';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(p.x - 26, p.y - 6);
-    ctx.lineTo(p.x + 26, p.y - 6);
-    ctx.stroke();
-    this._damageTint(ctx, s, p, 52, 44);
-  }
-  _renderLeanTo(ctx, s, p) {
-    ctx.fillStyle = 'rgba(8,24,16,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 10, 30, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#241a10';
-    ctx.beginPath();
-    ctx.moveTo(p.x - 24, p.y + 10);
-    ctx.lineTo(p.x, p.y - 22);
-    ctx.lineTo(p.x + 24, p.y + 10);
-    ctx.closePath();
-    ctx.fill();
-    const roof = ctx.createLinearGradient(p.x - 26, p.y - 24, p.x + 26, p.y + 10);
-    roof.addColorStop(0, '#c9a86a');
-    roof.addColorStop(0.5, '#7fb84e');
-    roof.addColorStop(1, '#4a7a34');
-    ctx.fillStyle = roof;
-    ctx.beginPath();
-    ctx.moveTo(p.x - 28, p.y + 10);
-    ctx.lineTo(p.x, p.y - 26);
-    ctx.lineTo(p.x + 28, p.y + 10);
-    ctx.lineTo(p.x + 20, p.y + 10);
-    ctx.lineTo(p.x, p.y - 16);
-    ctx.lineTo(p.x - 20, p.y + 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#5a3d28';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(p.x - 24, p.y + 10);
-    ctx.lineTo(p.x, p.y - 24);
-    ctx.moveTo(p.x + 24, p.y + 10);
-    ctx.lineTo(p.x, p.y - 24);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,180,80,0.5)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 6, 8, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    this._damageTint(ctx, s, p, 56, 40);
+  setRenderer(r) {
+    this._renderStructure = r.structure || null;
+    this._renderFootpaths = r.footpaths || null;
+    this._renderGhost = r.ghost || null;
+    this._renderGlow = r.glow || null;
   }
 }
