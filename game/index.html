@@ -1,0 +1,122 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASHEN TIDES — Echoes of the Last Haven</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./styles/world.css">
+<link rel="stylesheet" href="./styles/hud.css">
+<link rel="stylesheet" href="./styles/menus.css">
+<link rel="stylesheet" href="./styles/panels.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<!-- HUD overlay (DOM, updated by ui/hud.js) -->
+<div id="hud" class="hidden">
+  <div id="hud-stats" class="hud-panel">
+    <div class="stat-row"><span class="stat-label">Health</span><div class="stat-bar"><div class="stat-fill" id="bar-health" style="width:100%"></div></div><span class="stat-num" id="num-health">100</span></div>
+    <div class="stat-row"><span class="stat-label">Hunger</span><div class="stat-bar"><div class="stat-fill" id="bar-hunger" style="width:100%"></div></div><span class="stat-num" id="num-hunger">100</span></div>
+    <div class="stat-row"><span class="stat-label">Temperature</span><div class="stat-bar"><div class="stat-fill" id="bar-temperature" style="width:100%"></div></div><span class="stat-num" id="num-temperature">100</span></div>
+    <div class="stat-row"><span class="stat-label">Stamina</span><div class="stat-bar"><div class="stat-fill" id="bar-stamina" style="width:100%"></div></div><span class="stat-num" id="num-stamina">100</span></div>
+  </div>
+  <div id="hud-time" class="hud-panel">
+    <div id="hud-day-row"><span id="hud-day-label">Day</span><span id="hud-day-num">1</span><span id="hud-clock">07:00</span></div>
+    <div id="hud-phase">Dawn</div>
+    <div id="hud-weather">Clear</div>
+    <div id="hud-tide">Tide Rising</div>
+    <div id="hud-drowning">THE DROWNING — Tide 50% · Rescue in 7 days</div>
+    <div id="hud-journey">
+      <div id="hud-journey-label">Journey to the Ancient Beacon — Day 1 / 7</div>
+      <div id="hud-journey-track"><div id="hud-journey-fill"></div></div>
+    </div>
+  </div>
+  <div id="hud-log" class="hud-panel"></div>
+  <div id="hud-quest" class="hud-panel"><span id="hud-quest-label">QUEST</span><span id="hud-quest-text">Gather Driftwood (0/3)</span></div>
+  <div id="hud-threat" class="hud-panel hidden"><span class="threat-mark"></span><span id="hud-threat-text">HOLLOWFANG NEAR</span></div>
+  <div id="hud-toasts"></div>
+  <div id="hud-callouts"></div>
+  <div id="hud-hotbar"></div>
+  <div id="hud-minimap-wrap" class="hud-panel">
+    <canvas id="hud-minimap" width="150" height="150"></canvas>
+    <div id="hud-minimap-label">Veyra — Drowned Isles</div>
+  </div>
+  <div id="hud-prompt" class="hidden"></div>
+</div>
+<!-- Giant moment banner (>= 48px, readable at 300px) -->
+<div id="giant-banner" class="hidden"></div>
+<!-- Night Report (shown each dawn) -->
+<div id="night-report" class="hidden">
+  <div class="night-report-title">NIGHT REPORT</div>
+  <div id="night-report-body" class="night-report-body"></div>
+  <button class="btn-primary" id="btn-close-night-report">CONTINUE</button>
+</div>
+<!-- Journal / Discovery Log (J) -->
+<div id="journal-overlay" class="overlay hidden">
+  <div class="overlay-panel">
+    <div class="panel-title">JOURNAL — DISCOVERY LOG</div>
+    <div id="journal-body" class="journal-body"></div>
+    <button class="btn-primary" id="btn-close-journal">CLOSE (J)</button>
+  </div>
+</div>
+<!-- Full map with fog of war (M) -->
+<div id="map-overlay" class="overlay hidden">
+  <div class="overlay-panel">
+    <div class="panel-title">MAP OF VEYRA</div>
+    <canvas id="map-canvas" width="384" height="384"></canvas>
+    <div class="panel-desc">White = you · Amber diamond = Beacon · Orange = your structures</div>
+    <button class="btn-primary" id="btn-close-map">CLOSE (M)</button>
+  </div>
+</div>
+<!-- Main menu (attract mode: live island behind it) -->
+<div id="menu-main" class="menu-overlay">
+  <h1 class="game-title">ASHEN TIDES</h1>
+  <p class="game-subtitle">Echoes of the Last Haven</p>
+  <p class="game-blurb">The sea is taking Veyra back, tide by tide. Gather, craft and build your Haven,
+    light the Ancient Beacon, and survive to Day 7 — when the rescue signal goes out.</p>
+  <div class="menu-buttons">
+    <button id="btn-new" class="menu-btn">New Game</button>
+    <button id="btn-continue" class="menu-btn secondary">Continue</button>
+  </div>
+  <p class="menu-hint"><b>WASD</b> move &nbsp; <b>Shift</b> run &nbsp; <b>Space</b> dodge &nbsp; <b>E</b> interact &nbsp; <b>Click</b> thrust spear<br>
+  <b>C</b> craft &nbsp; <b>B</b> build &nbsp; <b>I</b> inventory &nbsp; <b>F</b> use item &nbsp; <b>Q</b> drop item<br>
+  <b>M</b> map &nbsp; <b>J</b> journal &nbsp; <b>Esc</b> pause</p>
+</div>
+<!-- Crafting panel (C) -->
+<div id="panel-crafting" class="side-panel hidden">
+  <div class="panel-head"><span>Crafting</span><button id="btn-close-crafting" class="panel-close">✕</button></div>
+  <div id="crafting-recipes"></div>
+  <div class="panel-hint">Press C to close. Costs are taken from your pack.</div>
+</div>
+<!-- Inventory panel (I) -->
+<div id="panel-inventory" class="side-panel hidden">
+  <div class="panel-head"><span>Inventory</span><button id="btn-close-inventory" class="panel-close">✕</button></div>
+  <div id="inventory-grid"></div>
+  <div class="panel-weight"><div id="inventory-weight-track"><div id="inventory-weight-fill"></div></div><span id="inventory-weight">Weight 0 / 40</span></div>
+  <div id="inventory-desc" class="panel-desc">Click a slot to inspect it.</div>
+  <div class="panel-actions"><button id="btn-inv-use" class="panel-btn">Use</button><button id="btn-inv-drop" class="panel-btn secondary">Drop</button></div>
+  <div class="panel-hint">Press I to close. Hotbar: keys 1–8.</div>
+</div>
+<!-- Pause menu -->
+<div id="menu-pause" class="menu-overlay hidden">
+  <h1 class="game-title" style="font-size:44px">PAUSED</h1>
+  <p class="game-blurb">The tide waits for no one — but it waits for you.</p>
+  <div class="menu-buttons">
+    <button id="btn-resume" class="menu-btn">Resume</button>
+    <button id="btn-quit" class="menu-btn secondary">Save &amp; Quit to Menu</button>
+  </div>
+</div>
+<!-- Game over / win -->
+<div id="menu-end" class="menu-overlay hidden">
+  <h1 class="game-title" id="end-title" style="font-size:44px">THE TIDE TOOK YOU</h1>
+  <p class="game-blurb" id="end-text">Veyra keeps its dead.</p>
+  <div class="menu-end-cause" id="end-cause"></div>
+  <div class="menu-end-stats" id="end-stats"></div>
+  <div class="menu-buttons">
+    <button id="btn-again" class="menu-btn">Try Again</button>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
