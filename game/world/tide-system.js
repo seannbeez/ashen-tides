@@ -5,7 +5,7 @@ export class TideSystem {
   constructor(world, vegetation) {
     this.world = world;
     this.vegetation = vegetation || null;
-    this.level = 0.5; // 0 = low water, 1 = high water
+    this.level = 0.5;
     this._t = 0;
     const rng = mulberry32(world.seed + 414);
     this.pools = [];

@@ -15,7 +15,7 @@ export class Player {
     this.prevY = this.y;
     this.vx = 0;
     this.vy = 0;
-    this.facing = 1; // 1 right, -1 left
+    this.facing = 1;
     this.moving = false;
     this.dodgeTime = 0;
     this.dodgeX = 0;
@@ -25,7 +25,7 @@ export class Player {
     this.iframes = 0; // dodge invulnerability timer (combat reads it)
     this.kx = 0; // knockback impulse (enemy bites)
     this.ky = 0;
-    this.building = null; // set by main.js: shelter rest bonus
+    this.building = null;
   }
   init() {
     this.x = this.world.spawn.x;
@@ -86,7 +86,7 @@ export class Player {
       const running = input.isHeld('run') && this.stamina > 0;
       let speed = running ? RUN_SPEED : WALK_SPEED;
       const nearBridge = this.building && this.building.isNearBridge(this.x, this.y);
-      if (this._biomeUnder() === 1 && !nearBridge) speed *= 0.6; // wading shallow sea
+      if (this._biomeUnder() === 1 && !nearBridge) speed *= 0.6;
       const boots = state.metaLevel ? state.metaLevel('boots') : 0;
       if (boots > 0) speed *= 1 + 0.06 * boots;
       this.vx = mv.x * speed;

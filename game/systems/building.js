@@ -3,14 +3,14 @@ import { TILE_SIZE } from '../world/world-generator.js';
 export const CAMPFIRE_WARM_RADIUS = 170;
 export const CAMPFIRE_FUEL_MAX = 100;
 export const CAMPFIRE_FUEL_DRAIN = 0.22; // per second while lit (~450 s)
-export const CAMPFIRE_REFUEL = 25; // fuel per Driftwood
+export const CAMPFIRE_REFUEL = 25;
 export const REFUEL_RADIUS = 80;
 export const WALL_HP_MAX = 60;
 export const SHELTER_HP_MAX = 100;
 export const REPAIR_RADIUS = 80;
-export const REPAIR_PER_WOOD = 25; // durability per Driftwood
+export const REPAIR_PER_WOOD = 25;
 export const SHELTER_WARM_RADIUS = 120;
-export const STRUCTURE_HIT_RADIUS = 50; // enemy bite reach vs a structure
+export const STRUCTURE_HIT_RADIUS = 50;
 import { PLACEABLE } from '../data/tables.min.js';
 import { STRUCT_DEFS } from '../data/tables.min.js';
 export class Building {
@@ -22,7 +22,7 @@ export class Building {
     this.hud = hud;
     this.camera = camera;
     this.structures = []; // {kind, x, y, fuel?, hp?, maxHp?, flash?}
-    this.placing = null; // null | 'campfire' | 'wooden-wall' | 'lean-to'
+    this.placing = null;
     this.refuelTarget = null;
     this.repairTarget = null;
     this._t = 0;

@@ -6,9 +6,9 @@ import { ITEMS } from '../data/tables.min.js';
 export { ITEMS };
 export class Inventory {
   constructor() {
-    this.slots = new Array(INVENTORY_SLOTS).fill(null); // {id, qty} | null
-    this.hotbar = new Array(HOTBAR_SIZE).fill(null); // item id | null
-    this.selected = 0; // hotbar index 0..7
+    this.slots = new Array(INVENTORY_SLOTS).fill(null);
+    this.hotbar = new Array(HOTBAR_SIZE).fill(null);
+    this.selected = 0;
   }
   reset() {
     this.slots.fill(null);

@@ -11,8 +11,8 @@ export class Fishing {
     this.gathering = gathering;
     this.world = world;
     this.vegetation = vegetation;
-    this.corruption = null; // set by main.js (constructed after fishing)
-    this.hud = null; // set by main.js after the HUD exists
+    this.corruption = null;
+    this.hud = null;
     this.promptActive = false; // true while a fishing prompt is shown
     this._casting = false; // timing mini-game active
     this._marker = 0; // 0..1 ping-pong

@@ -94,11 +94,13 @@ export function applyShot(ctx) {
     showOnly(null);
   } else if (shot === 'base') {
     state.frozen = true;
-    state.clockMinutes = 17 * 60 + 30; // dusk — warm low light, long shafts
+    state.clockMinutes = 19 * 60; // early night — firelight pops, threat reads
     state.day = 5;
     if (first) {
       hud._suppressNotify = true;
       stageVillage(world.beacon, building);
+      // One real Hollowfang in frame, near the fire: C1 wants a threat on screen.
+      enemyManager.spawnAt(world.beacon.x + 180, world.beacon.y + 180, { type: 'hollowfang' });
       inventory.addItem('driftwood', 3);
       inventory.addItem('flint', 2);
       inventory.addItem('reed-fiber', 1);
@@ -114,7 +116,9 @@ export function applyShot(ctx) {
       inventory.addItem('cooked-fish', 1);
       quests.restore({ step: 9, counts: {}, done: false });
       hud._suppressNotify = false;
-      addLog('Day 5 — Dusk settles over the Haven. The palisade stands; the Beacon waits.');
+      // Fresh pickup toast: toasts ignore frozen, so this shows in the cover.
+      inventory.addItem('driftwood', 2);
+      addLog('Day 5 — Night falls over the Haven. The palisade stands; the Beacon waits.');
       addLog('Gather wood and stone. The Haven site waits near the Beacon.');
     }
     player.x = world.beacon.x - 40;
@@ -139,6 +143,7 @@ export function applyShot(ctx) {
       inventory.addItem('flint-spear', 1);
       inventory.addItem('bandage', 2);
       inventory.addItem('torch', 1);
+      inventory.addItem('driftwood', 3); // stock for the storm sacrifice choice
       inventory.selectHotbar(inventory.hotbar.indexOf('flint-spear'));
       quests.restore({ step: 9, counts: {}, done: false });
       hud._suppressNotify = false;

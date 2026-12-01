@@ -17,15 +17,15 @@ export function defaultStats() {
 export const state = {
   scene: SCENES.MENU,
   day: 1,
-  clockMinutes: 7 * 60, // 07:00 — dawn of Day 1
+  clockMinutes: 7 * 60,
   seed: 20261130,
-  mode: 'campaign', // campaign | endless | daily
-  difficulty: 'survivor', // castaway | survivor | drowned
-  rescueDay: 7, // set from DIFF at boot / on settings change
-  settings: null, // systems/settings.js (filled by main.js at boot)
-  meta: null, // systems/meta.js (filled by main.js at boot)
-  metaLevel: null, // (id) => owned upgrade level (set by main.js)
-  crateBonus: 0, // +10 max weight per Storage Crate built (building.js)
+  mode: 'campaign',
+  difficulty: 'survivor',
+  rescueDay: 7,
+  settings: null,
+  meta: null,
+  metaLevel: null,
+  crateBonus: 0,
   flags: {
     beaconLit: false,
     havenBuilt: false,
@@ -34,8 +34,8 @@ export const state = {
   },
   weather: 'Clear',
   tide: 'Rising',
-  tideLevel: 0.5, // 0 = low water, 1 = high water
-  deathCause: null, // last damage source, for the WHY YOU DIED panel
+  tideLevel: 0.5,
+  deathCause: null,
   stats: defaultStats(),
   log: [],
   journey: 0,

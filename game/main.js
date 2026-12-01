@@ -45,7 +45,7 @@ const BEACON_NIGHT_SPRITE = radialGlow('beacon-night', 170, [[0, 'rgba(120,180,2
 const BEAM_SPRITE = beamSprite('beacon-beam');
 const TORCH_HALO_SPRITE = radialGlow('torch-halo', 170, [[0, 'rgba(255,196,110,0.34)'], [1, 'rgba(255,196,110,0)']]);
 const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot'); // start | play | end | null
+const shot = params.get('shot');
 const settings = loadSettings();
 const meta = loadMeta();
 state.settings = settings;
@@ -71,7 +71,7 @@ const tide = new TideSystem(world, vegetation);
 const crafting = new Crafting(inventory);
 const building = new Building({ world, player, input, inventory, hud: null, camera });
 building.setRenderer({ structure: renderStructure, footpaths: renderFootpaths, ghost: renderGhost, glow: renderGlow });
-player.building = building; // shelter rest bonus reads it
+player.building = building;
 const survival = new SurvivalStats(player, building, weather, () => enemyManager.chillNear(player.x, player.y));
 const gathering = new Gathering({ player, input, inventory, vegetation, hud: null, building, camera });
 const combat = new Combat({ player, input, inventory, camera, world });
@@ -255,7 +255,7 @@ on('death', () => {
   combat.reset();
   survival.reset();
   dayNight.syncPhase();
-  saveGame(); // penalized save: Try Again continues from here
+  saveGame();
   endKind = 'lose';
   setScene(SCENES.GAMEOVER);
   engine.setPaused(true);
@@ -381,6 +381,7 @@ const worldView = {
     fishing.render(ctx, camera);
     camera.zoomOut(ctx);
     weather.render(ctx, camera, engine.width, engine.height);
+    callouts.drawThreatArrows(ctx, camera, enemyManager);
     if (inventory.selectedItemId() === 'torch') {
       const tp = camera.worldToScreen(player.x, player.y);
       ctx.drawImage(TORCH_HALO_SPRITE, tp.x - 170, tp.y - 6 - 170);
@@ -456,7 +457,7 @@ const pauseKeys = {
       setScene(SCENES.PLAY);
       engine.setPaused(false);
       showOnly(null);
-      input.endFrame(); // drop edges pressed while paused
+      input.endFrame();
     }
   },
 };
@@ -492,7 +493,7 @@ inventoryMenu.init();
 engine.init(state);
 applyShot(shotCtx);
 engine.start();
-applyShot(shotCtx); // re-assert the preset after start (defense in depth)
+applyShot(shotCtx);
 window.__ashenDebug = {
   state,
   player,

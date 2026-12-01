@@ -62,7 +62,7 @@ export class MireCrawler {
     this.ty = y;
     this.facing = 1;
     this.walkPhase = Math.random() * Math.PI * 2;
-    this.scale = 1.56; // sprite +25% (Tahap 5B) — readable at 300px
+    this.scale = 1.56;
     this.flash = 0;
     this.kx = 0;
     this.ky = 0;
@@ -198,7 +198,7 @@ export class MireCrawler {
           this._struck = true;
           const hit = ctx.damageStructure ? ctx.damageStructure(this.damage, this.x, this.y) : null;
           if (hit) {
-            if (hit.kind === 'spike-trap') this.takeHit(15, hit.x, hit.y); // thorns: the trap wounds the biter
+            if (hit.kind === 'spike-trap') this.takeHit(15, hit.x, hit.y);
           } else if (distP < 54) {
             ctx.damagePlayer(this.damage, this.x, this.y, 'Mire Crawler');
           }

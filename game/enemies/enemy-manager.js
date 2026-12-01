@@ -4,10 +4,10 @@ import { phaseFor } from '../world/day-night.js';
 import { Hollowfang } from './hollowfang.js';
 import { MireCrawler } from './mire-crawler.js';
 import { Wisp } from './wisp.js';
-const SPAWN_CHECK_EVERY = 2.5; // seconds between spawn rolls
+const SPAWN_CHECK_EVERY = 2.5;
 const SPAWN_MIN_DIST = 380; // px from the player (off the near screen)
 const SPAWN_MAX_DIST = 680;
-const LOSE_DIST = 520; // chase gives up beyond this
+const LOSE_DIST = 520;
 export function nightTarget(day) {
   return Math.min(6, 2 + Math.floor((day - 1) / 2));
 }

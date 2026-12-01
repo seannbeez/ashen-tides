@@ -13,13 +13,13 @@ export class Combat {
     this.world = world;
     this._enemies = () => [];
     this.cooldown = 0;
-    this.swingT = 0; // swing arc visible timer
+    this.swingT = 0;
     this.swingAngle = 0;
     this.swingWeapon = null;
     this.hurtFlash = 0;
     this.bleeding = false;
     this.bleedTime = 0;
-    this.durability = {}; // weapon id -> remaining durability
+    this.durability = {};
     this.numbers = []; // floating damage numbers {x,y,text,life}
     this._sparks = [];
     this._healNote = false;

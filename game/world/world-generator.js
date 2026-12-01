@@ -1,6 +1,6 @@
 export const TILE_SIZE = 32;
 export const WORLD_TILES = 128;
-export const WORLD_SIZE = TILE_SIZE * WORLD_TILES; // 4096 px
+export const WORLD_SIZE = TILE_SIZE * WORLD_TILES;
 export const BIOME = Object.freeze({
   DEEP_SEA: 0,
   SHALLOW_SEA: 1,
@@ -47,7 +47,7 @@ export function fbm(x, y, seed) {
     amp *= 0.5;
     freq *= 2.03;
   }
-  return sum; // roughly 0..1
+  return sum;
 }
 export function generateWorld(seed) {
   const rng = mulberry32(seed);

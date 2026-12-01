@@ -49,9 +49,9 @@ export class Hollowfang {
     this.ty = y;
     this.facing = 1;
     this.walkPhase = Math.random() * Math.PI * 2;
-    this.scale = 1.56; // sprite +25% (Tahap 5B) — readable at 300px
-    this.flash = 0; // hit flash timer
-    this.kx = 0; // knockback impulse
+    this.scale = 1.56;
+    this.flash = 0;
+    this.kx = 0;
     this.ky = 0;
     this.attackCd = 0;
     this._struck = false;

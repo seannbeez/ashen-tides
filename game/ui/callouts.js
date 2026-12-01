@@ -30,6 +30,9 @@ export class Callouts {
         this.show('Heavy Rain — Temperature falls 0.5/s faster. The sea pushes harder.', 'warn', 'weather');
       } else if (kind === 'Thunderstorm') {
         this.show('Thunderstorm — more hunters, lightning. The Drowning surges.', 'danger', 'weather');
+        // C2 sacrifice, surfaced by the storm itself: refuel (1 Driftwood = +25
+        // fuel, E at a campfire) or save the wood — a Wooden Wall costs 4 Driftwood.
+        if (state.day >= 2) this.show('Storm choice — burn 2 Driftwood for +50 fire fuel (E at a campfire), or save it: a Wooden Wall costs 4 Driftwood.', 'warn', 'sacrifice');
       } else if (kind === 'Dense Fog') {
         this.show('Dense Fog — hunters see less far. Use the murk.', 'info', 'weather');
       }
@@ -77,5 +80,39 @@ export class Callouts {
   }
   list() {
     return this._shown.map((r) => r.node.textContent);
+  }
+  // C3: pulsing red edge arrows + distance for off-screen enemies (canvas, screen space).
+  drawThreatArrows(ctx, camera, enemyManager) {
+    if (state.scene !== 'play' || !enemyManager) return;
+    const W = ctx.canvas.width, H = ctx.canvas.height, M = 30;
+    const z = camera.zoom || 1;
+    const off = [];
+    for (const e of enemyManager.list()) {
+      if (e.dead || e.despawning) continue;
+      const p = camera.worldToScreen(e.x, e.y);
+      if (p.x < -M || p.x > W + M || p.y < -M || p.y > H + M) {
+        const dx = p.x - W / 2, dy = p.y - H / 2;
+        off.push({ d: Math.hypot(dx, dy), a: Math.atan2(dy, dx), x: p.x, y: p.y });
+      }
+    }
+    off.sort((a, b) => a.d - b.d);
+    const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 180);
+    ctx.save();
+    for (const o of off.slice(0, 3)) {
+      const cx = Math.max(M, Math.min(W - M, o.x)), cy = Math.max(M, Math.min(H - M, o.y));
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = '#ff4d3d';
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(o.a) * 16, cy + Math.sin(o.a) * 16);
+      ctx.lineTo(cx + Math.cos(o.a + 2.5) * 11, cy + Math.sin(o.a + 2.5) * 11);
+      ctx.lineTo(cx + Math.cos(o.a - 2.5) * 11, cy + Math.sin(o.a - 2.5) * 11);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffd9d4';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.round(o.d / (z * 50)) + 'm', cx, Math.min(H - 8, cy + 30));
+    }
+    ctx.restore();
   }
 }

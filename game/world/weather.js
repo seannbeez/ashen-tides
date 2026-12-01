@@ -4,8 +4,8 @@ import { WEATHER_KINDS } from '../data/tables.min.js';
 function forecastFor(seed, day) {
   const rng = mulberry32(seed + day * 31 + 7);
   const windows = [];
-  if (rng() < 0.45) return windows; // clear day
-  const start = 360 + Math.floor(rng() * 600); // 06:00-16:00 start
+  if (rng() < 0.45) return windows;
+  const start = 360 + Math.floor(rng() * 600);
   const dur = 120 + Math.floor(rng() * 180);
   const r = rng();
   const kind = r < 0.4 ? WEATHER_KINDS.RAIN : r < 0.7 ? WEATHER_KINDS.FOG : WEATHER_KINDS.STORM;
