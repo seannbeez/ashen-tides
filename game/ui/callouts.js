@@ -2,7 +2,7 @@
 import { state, on } from '../core/game-state.js';
 const LIFETIME_MS = 4000;
 const COOLDOWN_MS = 8000;
-const MAX_SHOWN = 2;
+const MAX_SHOWN = 1;
 const STRUCTURE_NAMES = { 'wooden-wall': 'Wooden Wall', 'lean-to': 'Lean-to Shelter' };
 export class Callouts {
   constructor() {
@@ -32,7 +32,7 @@ export class Callouts {
         this.show('Thunderstorm — more hunters, lightning. The Drowning surges.', 'danger', 'weather');
         // C2 sacrifice, surfaced by the storm itself: refuel (1 Driftwood = +25
         // fuel, E at a campfire) or save the wood — a Wooden Wall costs 4 Driftwood.
-        if (state.day >= 2) this.show('Storm choice — burn 2 Driftwood for +50 fire fuel (E at a campfire), or save it: a Wooden Wall costs 4 Driftwood.', 'warn', 'sacrifice');
+        if (state.day >= 2) this.show('Storm choice — burn 2 Driftwood for +50 fuel, or save it: Wall costs 4 Driftwood.', 'warn', 'sacrifice');
       } else if (kind === 'Dense Fog') {
         this.show('Dense Fog — hunters see less far. Use the murk.', 'info', 'weather');
       }
@@ -59,6 +59,10 @@ export class Callouts {
     const now = performance.now();
     if (key && this._lastAt[key] && now - this._lastAt[key] < COOLDOWN_MS) return false;
     if (key) this._lastAt[key] = now;
+    // Panel-aware: a side panel (right, default) covers the badge's right end,
+    // so narrow + left-align the badge into the free space while one is open.
+    const panelOpen = ['panel-crafting', 'panel-build'].some((id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); });
+    this.el.classList.toggle('with-panel', panelOpen);
     while (this._shown.length >= MAX_SHOWN) this._remove(this._shown[0]);
     const node = document.createElement('div');
     node.className = 'callout callout-' + kind;
@@ -74,6 +78,7 @@ export class Callouts {
     if (rec.node.parentNode) rec.node.parentNode.removeChild(rec.node);
     const i = this._shown.indexOf(rec);
     if (i >= 0) this._shown.splice(i, 1);
+    if (this._shown.length === 0) this.el.classList.remove('with-panel');
   }
   clear() {
     while (this._shown.length > 0) this._remove(this._shown[0]);

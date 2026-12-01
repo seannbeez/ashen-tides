@@ -276,14 +276,14 @@ export class Hollowfang {
     ctx.stroke();
     ctx.strokeStyle = '#5d5972';
     ctx.lineWidth = 4;
+    ctx.beginPath();
     for (let k = 0; k < 2; k++) {
       const ph = this.walkPhase + k * Math.PI;
       const swing = Math.sin(ph) * 4;
-      ctx.beginPath();
       ctx.moveTo(-8 + k * 16, 2);
       ctx.lineTo(-8 + k * 16 + swing, 12);
-      ctx.stroke();
     }
+    ctx.stroke();
     ctx.drawImage(_bodySprite(), -24, -26);
     const hx = fx * 16 + lunge * fx;
     const hy = -14 + bob * 0.4;
@@ -344,17 +344,19 @@ export class Hollowfang {
     const hx = s.x + fx * 20;
     const hy = s.y - 14 + Math.sin(this.walkPhase) * 0.6;
     const pulse = 0.75 + 0.25 * Math.sin(this.walkPhase * 2 + this.id);
-    const glow = ctx.createRadialGradient(hx, hy - 2, 1, hx, hy - 2, 14);
-    glow.addColorStop(0, `rgba(255,177,61,${0.55 * pulse * fade})`);
-    glow.addColorStop(1, 'rgba(255,177,61,0)');
-    ctx.fillStyle = glow;
+    // Flat discs, not a per-frame gradient: same red eye-read, no allocation.
+    ctx.fillStyle = `rgba(231,76,60,${(0.30 * pulse * fade).toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(hx, hy - 2, 14, 0, Math.PI * 2);
+    ctx.arc(hx, hy - 2, 14, 0, 7);
     ctx.fill();
-    ctx.fillStyle = `rgba(255,220,130,${fade})`;
+    ctx.fillStyle = `rgba(255,120,110,${(0.55 * pulse * fade).toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(hx + fx * 3 - 2.5, hy - 2, 1.8, 0, Math.PI * 2);
-    ctx.arc(hx + fx * 3 + 2.5, hy - 2, 1.8, 0, Math.PI * 2);
+    ctx.arc(hx, hy - 2, 6, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,120,110,${fade})`;
+    ctx.beginPath();
+    ctx.arc(hx + fx * 3 - 2.5, hy - 2, 1.8, 0, 7);
+    ctx.arc(hx + fx * 3 + 2.5, hy - 2, 1.8, 0, 7);
     ctx.fill();
     if (this.state === 'detect' || this.state === 'chase') {
       const bobY = Math.sin(this.walkPhase * 3) * 2;

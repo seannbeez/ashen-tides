@@ -2,6 +2,7 @@
 // Injected into Vegetation via setDecorRenderer() — an IN file must never
 // import this module (the dossier DFS walk would pull it in early).
 import { radialGlow } from '../core/sprite-cache.js';
+import { state } from '../core/game-state.js';
 // Pre-rendered glowshroom halo (Tahap 6A Item 3): pulse via globalAlpha, never rebuilt.
 const GLOWSHROOM_HALO = radialGlow('glowshroom', 18, [[0, 'rgba(94,220,232,0.5)'], [1, 'rgba(94,220,232,0)']]);
 export function drawDecor(ctx, d, s, t) {
@@ -227,12 +228,26 @@ if (d.kind === 'rock') {
   ctx.strokeStyle = '#5da85e'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(-14, 2); ctx.lineTo(-16, -8); ctx.moveTo(16, -2); ctx.lineTo(18, -10); ctx.stroke();
 } else if (d.kind === 'giant-rock') {
+  // Tiered coastal crag, not a pyramid: three offset slabs, cracks, moss,
+  // beach grass at the base, foam where the tide kisses it.
   ctx.fillStyle = 'rgba(10,30,20,0.30)';
   ctx.beginPath(); ctx.ellipse(0, 4, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#4a4f5c';
+  ctx.beginPath(); ctx.moveTo(-28, 4); ctx.lineTo(-22, -12); ctx.lineTo(-14, -16); ctx.lineTo(20, -14); ctx.lineTo(28, 4); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#565b68';
-  ctx.beginPath(); ctx.moveTo(-26, 4); ctx.lineTo(-14, -30); ctx.lineTo(4, -38); ctx.lineTo(24, -12); ctx.lineTo(26, 4); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-18, -14); ctx.lineTo(-12, -28); ctx.lineTo(10, -30); ctx.lineTo(18, -14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6a7080';
+  ctx.beginPath(); ctx.moveTo(-10, -28); ctx.lineTo(-4, -38); ctx.lineTo(10, -36); ctx.lineTo(12, -28); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#8d93a3';
-  ctx.beginPath(); ctx.moveTo(-14, -30); ctx.lineTo(4, -38); ctx.lineTo(14, -16); ctx.lineTo(-4, -12); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-4, -38); ctx.lineTo(10, -36); ctx.lineTo(6, -28); ctx.lineTo(-2, -30); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(20,24,34,0.6)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(-4, -24); ctx.lineTo(-8, -28); ctx.moveTo(8, -14); ctx.lineTo(12, -22); ctx.stroke();
+  ctx.fillStyle = '#5da85e';
+  ctx.beginPath(); ctx.ellipse(-14, -16, 5, 2.5, -0.3, 0, Math.PI * 2); ctx.ellipse(6, -30, 4, 2, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#7fb84e'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-24, 4); ctx.lineTo(-26, -4); ctx.moveTo(-18, 4); ctx.lineTo(-18, -5); ctx.moveTo(22, 4); ctx.lineTo(24, -4); ctx.stroke();
+  ctx.strokeStyle = 'rgba(220,240,245,0.55)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-28, 2); ctx.quadraticCurveTo(0, 7, 28, 2); ctx.stroke();
 } else if (d.kind === 'crab') {
   const sc = Math.sin(t * 2 + d.r * 7) * 4;
   ctx.translate(sc, 0);
@@ -294,5 +309,29 @@ if (camera.visible(wreck.x - 140, wreck.y - 90, 280, 180)) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+}
+// Rescue ship: anchors in the open water off the Haven's east shore (the
+// Beacon's shore), not beside the beached wreck — so it reads in the win
+// frame, under the Beacon's beam, instead of 1,100 px out of frame.
+// NOTE: drawWreck receives vegetation.wreck (3088,1648), NOT tide.seaWreck
+// (3216,2928) — the offset below is measured from vegetation.wreck.
+if (state.flags.beaconLit) {
+  const sx = wreck.x + 88, sy = wreck.y + 414;
+  if (camera.visible(sx - 80, sy - 70, 160, 140)) {
+    const p = camera.worldToScreen(sx, sy);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.fillStyle = 'rgba(255,200,100,0.35)';
+    ctx.beginPath(); ctx.arc(0, -14, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a2a1a';
+    ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(46, 0); ctx.lineTo(32, 16); ctx.lineTo(-32, 16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd98a'; ctx.fillRect(-44, 1, 88, 3);
+    ctx.fillStyle = '#5a3d28'; ctx.fillRect(-2, -56, 4, 56);
+    ctx.fillStyle = '#f6e8c8';
+    ctx.beginPath(); ctx.moveTo(2, -54); ctx.lineTo(2, -12); ctx.lineTo(36, -12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffb36b';
+    ctx.beginPath(); ctx.arc(0, -10, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
 }
 }

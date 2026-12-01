@@ -248,9 +248,11 @@ export class Hud {
     if (this.el.minimapLabel) {
       const tx = Math.floor(this.player.x / 32);
       const ty = Math.floor(this.player.y / 32);
-      const fog = this.weather && this.weather.current === 'Dense Fog' ? 'Fog' : 'Clear';
+      // Single source of truth for weather: state.weather (set by Weather._apply).
+      // Top-right panel already shows state.weather; the footer must match it.
+      const w = state.weather || 'Clear';
       this.el.minimapLabel.textContent = 'Veyra · (' + tx + ', ' + ty + ') · ' +
-        formatClock(state.clockMinutes) + ' · ' + Math.round(s.temperature) + '° · ' + fog;
+        formatClock(state.clockMinutes) + ' · ' + Math.round(s.temperature) + '° · ' + w;
     }
     if (this.el.hints) {
       const showHints = !state.settings || state.settings.showHints !== false;

@@ -253,12 +253,12 @@ export class MireCrawler {
     ctx.drawImage(_bodySprite(), -28, -28);
     ctx.strokeStyle = '#7fb84e';
     ctx.lineWidth = 2.5;
+    ctx.beginPath();
     for (let k = -2; k <= 2; k++) {
-      ctx.beginPath();
       ctx.moveTo(-10 + k * 9, -18);
       ctx.quadraticCurveTo(-8 + k * 10, -32, -4 + k * 11, -36 - Math.abs(k) * -2);
-      ctx.stroke();
     }
+    ctx.stroke();
     const hx = fx * 18 + lunge * fx;
     const hy = -14 + bob * 0.4;
     ctx.fillStyle = '#4a5a30';
@@ -286,14 +286,14 @@ export class MireCrawler {
     }
     ctx.strokeStyle = '#2c3818';
     ctx.lineWidth = 5;
+    ctx.beginPath();
     for (let k = 0; k < 2; k++) {
       const ph = this.walkPhase + k * Math.PI;
       const swing = Math.sin(ph) * 2.5;
-      ctx.beginPath();
       ctx.moveTo(-10 + k * 20, 4);
       ctx.lineTo(-10 + k * 20 + swing, 14);
-      ctx.stroke();
     }
+    ctx.stroke();
     if (this.flash > 0) {
       ctx.globalAlpha = fade * Math.min(1, this.flash / 0.16) * 0.65;
       ctx.fillStyle = '#ffffff';

@@ -143,6 +143,7 @@ export class Weather {
     for (const p of this._motes) {
       if (p.k === 0 && (!night || this.current === WEATHER_KINDS.RAIN || this.current === WEATHER_KINDS.STORM)) continue;
       if (p.k === 1 && !day) continue;
+      if (p.k === 2 && this.isRaining()) continue; // embers/leaves wash out in rain — skip the arcs
       const x = p.x * width, y = p.y * height;
       if (p.k === 0) {
         const tw = 0.35 + 0.4 * Math.abs(Math.sin(this._t * 2 + p.ph));

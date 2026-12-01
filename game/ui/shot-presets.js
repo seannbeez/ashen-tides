@@ -279,6 +279,177 @@ export function applyShot(ctx) {
     dayNight.syncPhase();
     setScene(SCENES.PLAY);
     showOnly(null);
+  } else if (shot === 'noon') {
+    // Shot 1 — bright noon cover: shore outpost, full hotbar, 1 Hollowfang at
+    // the forest edge. Enemies melt at dawn (1.5 s fade) — capture fast after unfreeze.
+    state.frozen = true;
+    state.clockMinutes = 12 * 60; // noon
+    state.day = 2;
+    if (first) {
+      hud._suppressNotify = true;
+      const b = world.beacon;
+      let shore = null;
+      for (let ang = 0; ang < 8 && !shore; ang++) {
+        const a = (ang / 8) * Math.PI * 2;
+        for (let d = 320; d <= 1200; d += 32) {
+          const x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d;
+          const bi = world.biomeAt(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
+          if (bi === BIOME.SAND) { shore = { x, y, a }; break; }
+        }
+      }
+      const sx = shore ? shore.x : b.x, sy = shore ? shore.y : b.y;
+      const sa = shore ? shore.a : 0;
+      building.placeCampfire(sx - 60, sy + 40, 100);
+      building.placeWall(sx + 80, sy - 20);
+      building.placeWall(sx + 80, sy + 40);
+      building.placeLeanTo(sx - 140, sy - 60);
+      // Hollowfang inland from the player (toward the beacon/forest), 180 px —
+      // close enough to read clearly at 300 px, far enough not to touch the player.
+      enemyManager.spawnAt(sx - 40 - Math.cos(sa) * 180, sy + 90 - Math.sin(sa) * 180, { type: 'hollowfang' });
+      inventory.addItem('flint-spear', 1);
+      inventory.addItem('reinforced-spear', 1);
+      inventory.addItem('torch', 2);
+      inventory.addItem('bandage', 2);
+      inventory.addItem('cooked-fish', 2);
+      inventory.addItem('glowmoss', 2);
+      inventory.addItem('ancient-shard', 1);
+      inventory.addItem('iron-scrap', 2);
+      inventory.selectHotbar(inventory.hotbar.indexOf('reinforced-spear'));
+      quests.restore({ step: 3, counts: {}, done: false });
+      hud._suppressNotify = false;
+      addLog('Day 2 — The sun stands high over Veyra. The shore is rich; the forest watches.');
+      state._noonShore = { x: Math.round(sx), y: Math.round(sy) };
+    }
+    const sh = state._noonShore || { x: world.beacon.x, y: world.beacon.y };
+    player.x = sh.x - 40; player.y = sh.y + 90;
+    player.prevX = player.x; player.prevY = player.y;
+    camera.snapTo(player.x, player.y);
+    camera.zoom = 1.25;
+    dayNight.syncPhase();
+    setScene(SCENES.PLAY);
+    showOnly(null);
+  } else if (shot === 'hero') {
+    // Shot 1 — HERO COVER (Tahap 11): Day 4, 10:30 Morning, CLEAR. The full
+    // Haven in one frame: Beacon + 21-structure village on the left, the
+    // foamy shore + driftwood/shell/shard nodes on the right, 2 Hollowfang
+    // + 1 Mire Crawler lurking at the west treeline. Camera centre
+    // (2832,2020) zoom 1.0 was picked from the probed layout (beacon
+    // 2576,2032; shore 3088,2032; giant-rock 2956,2332; flint 3055,1708).
+    // Enemies are spawned while frozen, so the daytime despawn never runs
+    // and they stay at full opacity for the capture.
+    state.frozen = true;
+    state.clockMinutes = 10 * 60 + 30; // 10:30 morning
+    state.day = 4;
+    if (first) {
+      hud._suppressNotify = true;
+      const b = world.beacon;
+      stageVillage(b, building);
+      // Threats at the west treeline, inside the frame, outside the firelight.
+      enemyManager.spawnAt(b.x - 226, b.y - 132, { type: 'hollowfang' });
+      enemyManager.spawnAt(b.x - 196, b.y + 168, { type: 'hollowfang' });
+      enemyManager.spawnAt(b.x - 256, b.y + 18, { type: 'mire-crawler' });
+      inventory.addItem('flint-spear', 1);
+      inventory.addItem('reinforced-spear', 1);
+      inventory.addItem('torch', 2);
+      inventory.addItem('bandage', 2);
+      inventory.addItem('cooked-fish', 2);
+      inventory.addItem('glowmoss', 2);
+      inventory.addItem('ancient-shard', 1);
+      inventory.addItem('iron-scrap', 2);
+      inventory.selectHotbar(inventory.hotbar.indexOf('reinforced-spear'));
+      quests.restore({ step: 9, counts: {}, done: false });
+      hud._suppressNotify = false;
+      inventory.addItem('driftwood', 2); // fresh pickup toast, top-left
+      addLog('Day 4 — Morning over the Haven. The Beacon stands; the forest watches.');
+      addLog('The shore is rich. The tide is coming — build, and hold the gate.');
+    }
+    player.x = world.beacon.x + 224; player.y = world.beacon.y + 148;
+    player.prevX = player.x; player.prevY = player.y;
+    camera.snapTo(world.beacon.x + 256, world.beacon.y - 12);
+    camera.zoom = 1.0;
+    dayNight.syncPhase();
+    setScene(SCENES.PLAY);
+    showOnly(null);
+  } else if (shot === 'craft') {
+    // Shot 2 — dusk crafting: full Haven staged, materials in the pack so the
+    // recipe costs read green. The panel itself is opened by the capture script.
+    state.frozen = true;
+    state.clockMinutes = 17 * 60 + 15; // dusk
+    state.day = 4;
+    if (first) {
+      hud._suppressNotify = true;
+      const b = world.beacon;
+      stageVillage(b, building);
+      // Hotbar first (8 diverse real items), then crafting stock.
+      inventory.addItem('flint-spear', 1);
+      inventory.addItem('reinforced-spear', 1);
+      inventory.addItem('torch', 2);
+      inventory.addItem('bandage', 2);
+      inventory.addItem('cooked-fish', 2);
+      inventory.addItem('glowmoss', 2);
+      inventory.addItem('ancient-shard', 1);
+      inventory.addItem('iron-scrap', 2);
+      inventory.addItem('driftwood', 8);
+      inventory.addItem('flint', 4);
+      inventory.addItem('herb', 4);
+      inventory.addItem('reed-fiber', 4);
+      inventory.addItem('clay', 2);
+      inventory.addItem('bone', 2);
+      inventory.addItem('animal-hide', 2);
+      inventory.selectHotbar(inventory.hotbar.indexOf('reinforced-spear'));
+      quests.restore({ step: 9, counts: {}, done: false });
+      hud._suppressNotify = false;
+      addLog('Day 4 — Dusk over the Haven. The palisade stands; the Beacon waits.');
+    }
+    player.x = world.beacon.x - 40; player.y = world.beacon.y + 120;
+    player.prevX = player.x; player.prevY = player.y;
+    camera.snapTo(world.beacon.x, world.beacon.y);
+    camera.zoom = 1.2;
+    dayNight.syncPhase();
+    setScene(SCENES.PLAY);
+    showOnly(null);
+  } else if (shot === 'fight') {
+    // Shot 3 — night storm combat: wall + spike trap line, campfire far enough
+    // (~280 px) that crawlers still approach. Weather is set by the capture
+    // script while frozen, so no callout covers the fight.
+    state.frozen = true;
+    state.clockMinutes = 23 * 60 + 15; // night
+    state.day = 5;
+    if (first) {
+      hud._suppressNotify = true;
+      const b = world.beacon;
+      stageVillage(b, building);
+      const walls = building.structures.filter((s) => s.kind === 'wooden-wall');
+      if (walls.length) walls[0].hp = 22;
+      building.placeWall(b.x + 180, b.y + 150);
+      building.place('spike-trap', b.x + 230, b.y + 150);
+      inventory.addItem('reinforced-spear', 1);
+      inventory.addItem('flint-spear', 1);
+      inventory.addItem('bandage', 2);
+      inventory.addItem('torch', 1);
+      inventory.addItem('cooked-fish', 1);
+      inventory.addItem('glowmoss', 1);
+      inventory.addItem('ancient-shard', 1);
+      inventory.addItem('iron-scrap', 2);
+      inventory.selectHotbar(inventory.hotbar.indexOf('reinforced-spear'));
+      quests.restore({ step: 9, counts: {}, done: false });
+      hud._suppressNotify = false;
+      addLog('Day 5 — The storm breaks over the Haven. Hold the palisade.');
+      const foes = ['hollowfang', 'mire-crawler', 'hollowfang', 'mire-crawler'];
+      for (let k = 0; k < foes.length; k++) {
+        enemyManager.spawnAt(b.x + 300 + (k % 2) * 50, b.y + 110 + Math.floor(k / 2) * 80, { type: foes[k] });
+      }
+      state.stats.health = 70;
+      state.stats.hunger = 90;
+      state.stats.temperature = 90;
+    }
+    player.x = world.beacon.x + 150; player.y = world.beacon.y + 150;
+    player.prevX = player.x; player.prevY = player.y;
+    camera.snapTo(player.x, player.y);
+    camera.zoom = 1.25;
+    dayNight.syncPhase();
+    setScene(SCENES.PLAY);
+    showOnly(null);
   } else {
     camera.snapTo(world.beacon.x, world.beacon.y);
     dayNight.syncPhase();

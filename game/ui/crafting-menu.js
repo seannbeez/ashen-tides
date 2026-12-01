@@ -60,6 +60,22 @@ export class CraftingMenu {
       this._legendEl.innerHTML = parts.join('');
     }
     this._rowsEl.innerHTML = '';
+    // ANCIENT BEACON tier (not craftable — it is lit at the Beacon with E):
+    // show the real lighting cost as Owned / Required, like any recipe.
+    const bHead = document.createElement('div');
+    bHead.className = 'recipe-group-head';
+    bHead.textContent = 'ANCIENT BEACON (1)';
+    this._rowsEl.appendChild(bHead);
+    const gm = this.inventory.count('glowmoss'), sh = this.inventory.count('ancient-shard');
+    const bRow = document.createElement('div');
+    bRow.className = 'recipe-row';
+    bRow.innerHTML =
+      '<div class="recipe-head"><span class="recipe-icon icon-shard"></span>' +
+      '<span class="recipe-name">Light the Ancient Beacon</span></div>' +
+      '<div class="recipe-desc">The rescue comes when the Beacon burns. Light it at the Beacon (E) — it drinks Glowmoss light.</div>' +
+      '<div class="recipe-costs"><span class="cost-line ' + (gm >= 2 ? 'ok' : 'lack') + '">Glowmoss ' + gm + '/2</span>' +
+      '<span class="cost-line ' + (sh >= 1 ? 'ok' : 'lack') + '">Ancient Shard ' + sh + '/1</span></div>';
+    this._rowsEl.appendChild(bRow);
     const groups = ['TOOLS & GEAR', 'STRUCTURES'];
     for (const g of groups) {
       const head = document.createElement('div');

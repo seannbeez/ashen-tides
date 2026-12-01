@@ -295,7 +295,7 @@ export function renderStructure(ctx, s, p, t, player) {
   }
 }
 
-export function renderGlow(ctx, structures, camera, t) {
+export function renderGlow(ctx, structures, camera, t, beacon) {
   for (const s of structures) {
     if (s.kind !== 'campfire' || s.fuel <= 0) continue;
     if (!camera.visible(s.x - 130, s.y - 130, 260, 260)) continue;
@@ -316,6 +316,20 @@ export function renderGlow(ctx, structures, camera, t) {
       ctx.globalAlpha = 0.7 + 0.25 * Math.sin(t * 3 + s.x);
       ctx.drawImage(WINDOW_GLOW, p.x - 26, p.y - (s.kind === 'watchtower' ? 62 : 32));
       ctx.restore();
+    }
+  }
+  // Ancient Beacon beam: only once the Beacon is lit — its light climbs to the
+  // night sky and the rescue ship answers. Drawn here (after the day/night
+  // grade) so the beam stays bright in the dark.
+  if (state.flags.beaconLit && beacon) {
+    const bp = camera.worldToScreen(beacon.x, beacon.y);
+    if (camera.visible(beacon.x - 80, beacon.y - 320, 160, 340)) {
+      const g = ctx.createLinearGradient(0, bp.y - 260, 0, bp.y - 84);
+      g.addColorStop(0, 'rgba(255,220,130,0)');
+      g.addColorStop(1, 'rgba(255,220,130,0.85)');
+      ctx.fillStyle = g;
+      ctx.fillRect(bp.x - 11, bp.y - 260, 22, 176);
+      ctx.drawImage(CAMPFIRE_GLOW_SPRITE, bp.x - 130, bp.y - 84 - 130);
     }
   }
 }

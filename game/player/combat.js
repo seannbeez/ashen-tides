@@ -125,7 +125,7 @@ export class Combat {
       if (diff > w.arc / 2) continue;
       const killed = e.takeHit(w.damage, this.player.x, this.player.y);
       this.numbers.push({
-        x: e.x, y: e.y - 26, text: String(w.damage),
+        x: e.x, y: e.y - 26, text: '-' + w.damage,
         life: 0.8, max: 0.8, crit: killed,
       });
       for (let k = 0; k < 10; k++) this._sparks.push({ x: e.x, y: e.y - 10, vx: (Math.random() - 0.5) * 180, vy: -30 - Math.random() * 90, life: 0.35 });
@@ -205,7 +205,7 @@ export class Combat {
     if (this.numbers.length > 0) {
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.font = '800 17px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '800 40px "Segoe UI", system-ui, sans-serif';
       for (let i = Math.max(0, this.numbers.length - 6); i < this.numbers.length; i++) {
         const n = this.numbers[i];
         const sp = camera.worldToScreen(n.x, n.y);
@@ -213,7 +213,7 @@ export class Combat {
         ctx.globalAlpha = a;
         ctx.fillStyle = n.crit ? '#ff9d3d' : '#ffffff';
         ctx.strokeStyle = 'rgba(10,16,26,0.85)';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 6;
         ctx.strokeText(n.text, sp.x, sp.y);
         ctx.fillText(n.text, sp.x, sp.y);
       }
@@ -222,16 +222,16 @@ export class Combat {
     for (const s of this._sparks) {
       const sp = camera.worldToScreen(s.x, s.y);
       if (s.ring) {
-        const r = 8 + (1 - s.life / 0.3) * 26;
+        const r = 14 + (1 - s.life / 0.3) * 40;
         ctx.strokeStyle = `rgba(255,220,140,${(s.life / 0.3).toFixed(2)})`;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
         ctx.stroke();
         continue;
       }
       ctx.fillStyle = `rgba(255,190,90,${(s.life / 0.35).toFixed(2)})`;
-      ctx.fillRect(sp.x - 2, sp.y - 2, 4, 4);
+      ctx.fillRect(sp.x - 3, sp.y - 3, 6, 6);
     }
     if (this.hurtFlash > 0) {
       const w = camera.viewWidth, h = camera.viewHeight;

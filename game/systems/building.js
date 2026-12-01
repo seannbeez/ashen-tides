@@ -294,7 +294,7 @@ export class Building {
   // Warm light that punches through the night grade: drawn AFTER the
   // day/night overlay (main.js calls it there), so lit fires stay warm in the dark.
   renderGlow(ctx) {
-    if (this._renderGlow) this._renderGlow(ctx, this.structures, this.camera, this._t);
+    if (this._renderGlow) this._renderGlow(ctx,this.structures,this.camera,this._t,this.world.beacon);
   }
   setRenderer(r) {
     this._renderStructure = r.structure || null;
